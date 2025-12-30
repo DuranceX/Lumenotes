@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import ePub from 'epubjs';
 import JSZip from 'jszip';
+import annotationDB from '../utils/annotationDB';
 import './EpubReader.css';
 
 // 配置 epubjs 使用 JSZip
@@ -8,7 +9,7 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-const EpubReader = ({ url, onAnnotationsChange }) => {
+const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
   const bookRef = useRef(null);
@@ -119,48 +120,63 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
   const renderCustomAnnotation = useCallback((annotation) => {
     if (!renditionRef.current) return;
 
-    const contents = renditionRef.current.getContents()[0];
-    if (!contents) return;
+    // 获取所有内容区域，确保在所有可见页面渲染标注
+    const allContents = renditionRef.current.getContents();
+    if (!allContents || allContents.length === 0) return;
 
-    try {
-      const range = renditionRef.current.getRange(annotation.cfiRange);
-      if (!range) {
-        console.error('Could not get range for CFI:', annotation.cfiRange);
-        return;
+    // 遍历所有内容区域
+    allContents.forEach(contents => {
+      if (!contents || !contents.document) return;
+
+      try {
+        const range = renditionRef.current.getRange(annotation.cfiRange);
+        if (!range) {
+          // CFI不在当前页面，跳过
+          return;
+        }
+
+        // 检查是否已经渲染过这个标注
+        const existingMarker = contents.document.querySelector(
+          `[data-annotation-id="${annotation.id}"]`
+        );
+        if (existingMarker) {
+          // 已经存在，不需要重复渲染
+          return;
+        }
+
+        const marker = contents.document.createElement('span');
+        marker.setAttribute('data-annotation-id', annotation.id);
+        marker.setAttribute('data-annotation-type', annotation.type);
+
+        if (annotation.type === 'underline') {
+          marker.style.textDecoration = 'underline';
+          marker.style.textDecorationColor = annotation.color;
+          marker.style.textDecorationThickness = '2px';
+          marker.style.textUnderlineOffset = '2px';
+        } else {
+          // 高亮 - 使用rgba颜色实现半透明背景，不影响文字
+          // 将颜色转换为rgba格式
+          const hexToRgba = (hex, alpha) => {
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+          };
+          marker.style.backgroundColor = hexToRgba(annotation.color, 0.3);
+        }
+
+        marker.style.cursor = 'pointer';
+        marker.classList.add('custom-annotation');
+
+        // 添加点击事件
+        marker.addEventListener('click', handleAnnotationClick(annotation));
+
+        range.surroundContents(marker);
+        console.log('Custom annotation rendered:', annotation.id);
+      } catch (err) {
+        console.error('Error rendering custom annotation:', err);
       }
-
-      const marker = contents.document.createElement('span');
-      marker.setAttribute('data-annotation-id', annotation.id);
-      marker.setAttribute('data-annotation-type', annotation.type);
-
-      if (annotation.type === 'underline') {
-        marker.style.textDecoration = 'underline';
-        marker.style.textDecorationColor = annotation.color;
-        marker.style.textDecorationThickness = '2px';
-        marker.style.textUnderlineOffset = '2px';
-      } else {
-        // 高亮 - 使用rgba颜色实现半透明背景，不影响文字
-        // 将颜色转换为rgba格式
-        const hexToRgba = (hex, alpha) => {
-          const r = parseInt(hex.slice(1, 3), 16);
-          const g = parseInt(hex.slice(3, 5), 16);
-          const b = parseInt(hex.slice(5, 7), 16);
-          return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-        };
-        marker.style.backgroundColor = hexToRgba(annotation.color, 0.3);
-      }
-
-      marker.style.cursor = 'pointer';
-      marker.classList.add('custom-annotation');
-
-      // 添加点击事件
-      marker.addEventListener('click', handleAnnotationClick(annotation));
-
-      range.surroundContents(marker);
-      console.log('Custom annotation rendered:', annotation.id);
-    } catch (err) {
-      console.error('Error rendering custom annotation:', err);
-    }
+    });
   }, [handleAnnotationClick]);
 
   // 添加标注
@@ -231,7 +247,8 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
   }, [onAnnotationsChange]);
 
   useEffect(() => {
-    if (!url) return;
+    // 需要 fileData 和 fileId 才能加载
+    if (!fileData || !fileId) return;
 
     setLoading(true);
     setError(null);
@@ -246,15 +263,31 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
       bookRef.current = null;
     }
 
+    // 清空当前标注
+    annotationsRef.current = [];
+    setAnnotations([]);
+
     let isMounted = true;
 
     const loadBook = async () => {
       try {
-        console.log('开始加载EPUB:', url, '模式:', flowMode);
+        console.log('开始加载EPUB, 文件ID:', fileId, '模式:', flowMode);
 
-        // 先获取文件数据
-        const response = await fetch(url);
-        const arrayBuffer = await response.arrayBuffer();
+        // 从数据库加载该文件的标注
+        const fileUrl = `file-${fileId}`;
+        try {
+          const savedAnnotations = await annotationDB.getAnnotationsByFile(fileUrl);
+          if (isMounted && savedAnnotations.length > 0) {
+            annotationsRef.current = savedAnnotations;
+            setAnnotations(savedAnnotations);
+            console.log('Loaded annotations from database:', savedAnnotations.length);
+          }
+        } catch (dbError) {
+          console.error('Failed to load annotations from database:', dbError);
+        }
+
+        // 使用传入的 fileData (ArrayBuffer)
+        const arrayBuffer = fileData;
         console.log('文件已加载，大小:', arrayBuffer.byteLength);
 
         // 创建book实例，传入ArrayBuffer
@@ -295,9 +328,28 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
         console.log('Rendition已创建, 模式:', flowMode);
         renditionRef.current = rendition;
 
-        // 显示第一页
-        await rendition.display();
-        console.log('渲染完成');
+        // 尝试恢复上次阅读位置
+        let startLocation = null;
+        try {
+          const savedProgress = await annotationDB.getReadingProgress(fileUrl);
+          if (savedProgress && savedProgress.cfiPosition) {
+            startLocation = savedProgress.cfiPosition;
+            console.log('Restoring reading position:', startLocation);
+          }
+        } catch (dbError) {
+          console.error('Failed to load reading progress:', dbError);
+        }
+
+        // 显示书籍(从保存的位置或第一页开始)
+        try {
+          await rendition.display(startLocation);
+          console.log('渲染完成');
+        } catch (displayError) {
+          // 如果恢复位置失败,尝试从头开始
+          console.warn('Failed to restore position, starting from beginning:', displayError);
+          await rendition.display();
+          console.log('渲染完成(从头开始)');
+        }
 
         if (!isMounted) return;
 
@@ -313,11 +365,29 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
         setLoading(false);
 
         // 监听位置变化
-        rendition.on('relocated', (location) => {
+        rendition.on('relocated', async (location) => {
           console.log('位置变化:', location);
-          if (location && location.start && location.start.displayed) {
-            setCurrentPage(location.start.displayed.page);
-            setTotalPages(location.start.displayed.total);
+          if (location && location.start) {
+            // 更新页面信息
+            if (location.start.displayed) {
+              setCurrentPage(location.start.displayed.page);
+              setTotalPages(location.start.displayed.total);
+            }
+
+            // 保存阅读进度
+            try {
+              const progress = {
+                fileUrl: fileUrl,
+                cfiPosition: location.start.cfi,
+                currentPage: location.start.displayed?.page || 1,
+                totalPages: location.start.displayed?.total || 1,
+                percentage: location.start.percentage || 0
+              };
+              await annotationDB.saveReadingProgress(progress);
+              console.log('Reading progress saved');
+            } catch (dbError) {
+              console.error('Failed to save reading progress:', dbError);
+            }
           }
         });
 
@@ -365,7 +435,7 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
         bookRef.current = null;
       }
     };
-  }, [url, flowMode, handleTextSelection, handleAnnotationClick, renderCustomAnnotation]);
+  }, [fileData, fileId, flowMode, handleTextSelection, handleAnnotationClick, renderCustomAnnotation]);
 
   const nextPage = () => {
     renditionRef.current?.next();
@@ -454,7 +524,7 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showToolbar]);
 
-  if (!url) {
+  if (!fileData || !fileId) {
     return (
       <div className="epub-placeholder">
         <p>请上传epub文件</p>
@@ -474,6 +544,20 @@ const EpubReader = ({ url, onAnnotationsChange }) => {
     <div className="epub-reader-container">
       {loading && (
         <div className="epub-loading">
+          <div className="loading-spinner">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <circle
+                cx="24"
+                cy="24"
+                r="20"
+                stroke="currentColor"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="80 40"
+                className="spinner-circle"
+              />
+            </svg>
+          </div>
           <p>正在加载电子书...</p>
         </div>
       )}

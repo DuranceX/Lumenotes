@@ -241,6 +241,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  transition: all 0.15s ease;
+  border-radius: 6px;
+  margin: 0 4px;
+}
+
+.section-title.drop-target-root {
+  background-color: rgba(0, 122, 255, 0.08);
+  color: #007aff;
+  padding-left: 12px;
+  border-left: 3px solid #007aff;
 }
 
 .new-folder-btn {
@@ -297,6 +307,17 @@
 /* 文件项特殊样式 */
 .file-item {
   gap: 10px;
+  cursor: grab;
+}
+
+.file-item.dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
+.file-item.drop-target {
+  background-color: rgba(0, 122, 255, 0.1);
+  border-left: 3px solid #007aff;
 }
 
 .file-item .file-info {

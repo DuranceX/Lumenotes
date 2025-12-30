@@ -6,16 +6,24 @@ const Sidebar = ({
   currentFile,
   currentFolderId,
   annotations = [],
+  activeSection: externalActiveSection,
   onFileSelect,
   onCreateFolder,
   onDeleteItem,
-  onFolderSelect
+  onFolderSelect,
+  onMoveItem,
+  onClearFileSelection,
+  onActiveSectionChange
 }) => {
-  const [activeSection, setActiveSection] = useState('all');
+  // 使用外部传入的 activeSection，如果没有则使用内部状态
+  const activeSection = externalActiveSection !== undefined ? externalActiveSection : 'all';
+  const setActiveSection = onActiveSectionChange || (() => {});
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [expandedFolders, setExpandedFolders] = useState(new Set());
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
+  const [draggedItem, setDraggedItem] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
 
   // 构建树形结构
   const buildTree = (items, parentId = null) => {
@@ -67,25 +75,147 @@ const Sidebar = ({
     return annotations.filter(a => a.type === 'highlight').length;
   };
 
+  // 拖拽处理函数
+  const handleDragStart = (e, item) => {
+    e.stopPropagation();
+    setDraggedItem(item);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/html', e.currentTarget);
+  };
+
+  const handleDragOver = (e, item) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    // 只允许拖放到文件夹或根目录
+    if (draggedItem && draggedItem.id !== item.id) {
+      // 检查是否试图将文件夹拖到其子文件夹中
+      if (draggedItem.type === 'folder' && isDescendant(draggedItem.id, item.id)) {
+        return;
+      }
+
+      if (item.type === 'folder') {
+        setDropTarget(item.id);
+      }
+    }
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTarget(null);
+  };
+
+  const handleDrop = (e, targetItem) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!draggedItem || draggedItem.id === targetItem.id) {
+      setDraggedItem(null);
+      setDropTarget(null);
+      return;
+    }
+
+    // 只允许拖放到文件夹
+    if (targetItem.type === 'folder') {
+      // 检查是否试图将文件夹拖到其子文件夹中
+      if (draggedItem.type === 'folder' && isDescendant(draggedItem.id, targetItem.id)) {
+        setDraggedItem(null);
+        setDropTarget(null);
+        return;
+      }
+
+      // 移动项目
+      if (onMoveItem) {
+        onMoveItem(draggedItem.id, targetItem.id);
+      }
+    }
+
+    setDraggedItem(null);
+    setDropTarget(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedItem(null);
+    setDropTarget(null);
+  };
+
+  // 处理拖拽到根目录
+  const handleDropToRoot = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!draggedItem) {
+      setDropTarget(null);
+      return;
+    }
+
+    // 移动到根目录 (parentId: null)
+    if (onMoveItem) {
+      onMoveItem(draggedItem.id, null);
+    }
+
+    setDraggedItem(null);
+    setDropTarget(null);
+  };
+
+  const handleDragOverRoot = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (draggedItem) {
+      setDropTarget('root');
+    }
+  };
+
+  const handleDragLeaveRoot = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    // 只有当离开的是根区域本身时才清除
+    if (e.currentTarget === e.target) {
+      setDropTarget(null);
+    }
+  };
+
+  // 检查 childId 是否是 parentId 的子孙项目
+  const isDescendant = (parentId, childId) => {
+    let current = items.find(item => item.id === childId);
+    while (current && current.parentId !== null) {
+      if (current.parentId === parentId) return true;
+      current = items.find(item => item.id === current.parentId);
+    }
+    return false;
+  };
+
   // 渲染树形项目
   const renderTreeItem = (item, level = 0) => {
     const isFolder = item.type === 'folder';
     const isExpanded = expandedFolders.has(item.id);
     const isActive = !isFolder && currentFile?.id === item.id; // 只有文件才高亮
     const children = isFolder ? buildTree(items, item.id) : [];
+    const isDragging = draggedItem?.id === item.id;
+    const isDropTargetFolder = isFolder && dropTarget === item.id;
 
     return (
       <div key={item.id}>
         <a
           href="#"
-          className={`nav-item file-item ${isActive ? 'is-active' : ''}`}
+          className={`nav-item file-item ${isActive ? 'is-active' : ''} ${isDragging ? 'dragging' : ''} ${isDropTargetFolder ? 'drop-target' : ''}`}
           style={{ paddingLeft: `${10 + level * 16}px` }}
+          draggable
+          onDragStart={(e) => handleDragStart(e, item)}
+          onDragOver={(e) => handleDragOver(e, item)}
+          onDragLeave={handleDragLeave}
+          onDrop={(e) => handleDrop(e, item)}
+          onDragEnd={handleDragEnd}
           onClick={(e) => {
             e.preventDefault();
             if (isFolder) {
               toggleFolder(item.id);
               onFolderSelect(item.id);
             } else {
+              // 选中文件时,父组件会处理清除菜单选中状态
               onFileSelect(item);
             }
           }}
@@ -180,7 +310,11 @@ const Sidebar = ({
               <a
                 href="#all"
                 className={`nav-item ${activeSection === 'all' ? 'is-active' : ''}`}
-                onClick={(e) => { e.preventDefault(); setActiveSection('all'); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveSection('all');
+                  if (onClearFileSelection) onClearFileSelection();
+                }}
               >
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -193,7 +327,11 @@ const Sidebar = ({
               <a
                 href="#annotations"
                 className={`nav-item ${activeSection === 'annotations' ? 'is-active' : ''}`}
-                onClick={(e) => { e.preventDefault(); setActiveSection('annotations'); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveSection('annotations');
+                  if (onClearFileSelection) onClearFileSelection();
+                }}
               >
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -205,7 +343,11 @@ const Sidebar = ({
               <a
                 href="#highlights"
                 className={`nav-item ${activeSection === 'highlights' ? 'is-active' : ''}`}
-                onClick={(e) => { e.preventDefault(); setActiveSection('highlights'); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveSection('highlights');
+                  if (onClearFileSelection) onClearFileSelection();
+                }}
               >
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -217,7 +359,11 @@ const Sidebar = ({
               <a
                 href="#bookmarks"
                 className={`nav-item ${activeSection === 'bookmarks' ? 'is-active' : ''}`}
-                onClick={(e) => { e.preventDefault(); setActiveSection('bookmarks'); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveSection('bookmarks');
+                  if (onClearFileSelection) onClearFileSelection();
+                }}
               >
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -231,7 +377,12 @@ const Sidebar = ({
 
             {/* 文件列表区域 */}
             <div className="nav-section">
-              <div className="section-title">
+              <div
+                className={`section-title ${dropTarget === 'root' ? 'drop-target-root' : ''}`}
+                onDragOver={handleDragOverRoot}
+                onDragLeave={handleDragLeaveRoot}
+                onDrop={handleDropToRoot}
+              >
                 <span>资料库</span>
                 <button
                   className="btn-base new-folder-btn"

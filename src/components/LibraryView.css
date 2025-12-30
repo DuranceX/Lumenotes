@@ -1,0 +1,201 @@
+/* 资料库视图 */
+.library-view {
+  width: 100%;
+  height: 100%;
+  background-color: #f5f5f7;
+  overflow-y: auto;
+  padding: 24px 32px;
+}
+
+.library-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.library-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1f2225;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.library-count {
+  font-size: 14px;
+  color: #86868b;
+  font-weight: 400;
+}
+
+/* 书籍网格 */
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 20px;
+  padding-bottom: 24px;
+}
+
+/* 书籍卡片 */
+.book-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.book-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.book-card:active {
+  transform: translateY(-2px);
+}
+
+/* 封面区域 */
+.book-cover {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: linear-gradient(135deg, #f5f5f7 0%, #e5e5e7 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.book-cover-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.book-cover-placeholder {
+  color: #d1d1d6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 书籍信息 */
+.book-info {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.book-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: #1f2225;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  min-height: 30px;
+}
+
+.book-date {
+  font-size: 11px;
+  color: #aeaeb2;
+  font-weight: 400;
+}
+
+/* 空状态 */
+.library-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  color: #86868b;
+  text-align: center;
+}
+
+.library-empty svg {
+  margin-bottom: 16px;
+  color: #d1d1d6;
+}
+
+.library-empty p {
+  margin: 4px 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.library-empty-hint {
+  font-size: 14px !important;
+  color: #aeaeb2 !important;
+  font-weight: 400 !important;
+}
+
+/* 响应式布局 */
+@media (max-width: 1800px) {
+  .library-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+@media (max-width: 1400px) {
+  .library-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .library-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .library-view {
+    padding: 24px 32px;
+  }
+}
+
+@media (max-width: 900px) {
+  .library-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .library-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .library-view {
+    padding: 20px 16px;
+  }
+
+  .library-title {
+    font-size: 20px;
+  }
+}
+
+/* 滚动条样式 */
+.library-view::-webkit-scrollbar {
+  width: 8px;
+}
+
+.library-view::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.library-view::-webkit-scrollbar-thumb {
+  background: #d1d1d6;
+  border-radius: 4px;
+}
+
+.library-view::-webkit-scrollbar-thumb:hover {
+  background: #aeaeb2;
+}
