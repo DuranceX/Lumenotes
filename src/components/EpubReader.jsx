@@ -1,0 +1,586 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import ePub from 'epubjs';
+import JSZip from 'jszip';
+import './EpubReader.css';
+
+// 配置 epubjs 使用 JSZip
+if (typeof window !== 'undefined') {
+  window.JSZip = JSZip;
+}
+
+const EpubReader = ({ url }) => {
+  const viewerRef = useRef(null);
+  const renditionRef = useRef(null);
+  const bookRef = useRef(null);
+  const annotationsRef = useRef([]); // 使用 ref 避免重新加载
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [flowMode, setFlowMode] = useState('paginated'); // 'paginated' 或 'scrolled'
+  const [annotations, setAnnotations] = useState([]); // 存储所有标注（用于UI显示）
+  const [showToolbar, setShowToolbar] = useState(false);
+  const [toolbarPosition, setToolbarPosition] = useState({ x: 0, y: 0 });
+  const [selectedText, setSelectedText] = useState(null); // 当前选中的文本信息
+  const [selectedAnnotation, setSelectedAnnotation] = useState(null); // 当前选中的已有标注
+
+  // 处理文本选择（添加新标注）
+  const handleTextSelection = useCallback((cfiRange, contents) => {
+    if (!cfiRange || !contents) {
+      return;
+    }
+
+    const selection = contents.window.getSelection();
+    if (!selection || selection.isCollapsed) {
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const text = selection.toString();
+
+    // 获取选中文本的位置 - 需要考虑 iframe 的位置
+    const rect = range.getBoundingClientRect();
+    const iframe = contents.document.defaultView.frameElement;
+    const iframeRect = iframe?.getBoundingClientRect();
+    const viewerRect = viewerRef.current?.getBoundingClientRect();
+
+    if (rect && iframeRect && viewerRect) {
+      const position = {
+        x: iframeRect.left - viewerRect.left + rect.left + rect.width / 2,
+        y: iframeRect.top - viewerRect.top + rect.top - 50 // 工具栏显示在选中文本上方
+      };
+
+      // 先隐藏工具栏
+      setShowToolbar(false);
+      // 短暂延迟后重新显示，触发渐入动画效果
+      setTimeout(() => {
+        setToolbarPosition(position);
+        setSelectedText({
+          text: text,
+          cfiRange: cfiRange,
+          range: range
+        });
+
+        // 清空已选中的标注（因为这是新选择的文本）
+        setSelectedAnnotation(null);
+
+        setShowToolbar(true);
+      }, 50);
+    }
+  }, []);
+
+  // 处理标注点击的回调函数
+  const handleAnnotationClick = useCallback((annotation) => {
+    return (e) => {
+      console.log('Annotation clicked!', annotation);
+
+      // 阻止事件冒泡和默认行为
+      e.stopPropagation();
+      e.preventDefault();
+
+      // 获取点击元素的位置
+      const target = e.target;
+      const rect = target.getBoundingClientRect();
+
+      const contents = renditionRef.current?.getContents()[0];
+      if (!contents) return;
+
+      const iframe = contents.window.frameElement;
+      const iframeRect = iframe?.getBoundingClientRect();
+      const viewerRect = viewerRef.current?.getBoundingClientRect();
+
+      if (iframeRect && viewerRect) {
+        // 计算相对于viewer容器的位置,需要加上iframe的偏移
+        const position = {
+          x: iframeRect.left - viewerRect.left + rect.left + rect.width / 2,
+          y: iframeRect.top - viewerRect.top + rect.top - 50 // 工具栏显示在标注上方
+        };
+
+        console.log('Click position:', { rect, iframeRect, viewerRect, position });
+
+        // 使用 setTimeout 延迟设置状态，确保在 rendition.on('click') 之后执行
+        setTimeout(() => {
+          // 先隐藏工具栏
+          setShowToolbar(false);
+          // 短暂延迟后重新显示，触发渐入动画效果
+          setTimeout(() => {
+            setToolbarPosition(position);
+            setSelectedAnnotation(annotation);
+            setSelectedText(null);
+            setShowToolbar(true);
+            console.log('Toolbar visible for annotation:', annotation.id);
+          }, 50); // 快速切换，与编辑工具栏一致
+        }, 50); // 延迟50ms，大于 rendition click handler 的 10ms
+      }
+    };
+  }, []);
+
+  // 渲染自定义标注到DOM
+  const renderCustomAnnotation = useCallback((annotation) => {
+    if (!renditionRef.current) return;
+
+    const contents = renditionRef.current.getContents()[0];
+    if (!contents) return;
+
+    try {
+      const range = renditionRef.current.getRange(annotation.cfiRange);
+      if (!range) {
+        console.error('Could not get range for CFI:', annotation.cfiRange);
+        return;
+      }
+
+      const marker = contents.document.createElement('span');
+      marker.setAttribute('data-annotation-id', annotation.id);
+      marker.setAttribute('data-annotation-type', annotation.type);
+
+      if (annotation.type === 'underline') {
+        marker.style.textDecoration = 'underline';
+        marker.style.textDecorationColor = annotation.color;
+        marker.style.textDecorationThickness = '2px';
+        marker.style.textUnderlineOffset = '2px';
+      } else {
+        // 高亮 - 使用rgba颜色实现半透明背景，不影响文字
+        // 将颜色转换为rgba格式
+        const hexToRgba = (hex, alpha) => {
+          const r = parseInt(hex.slice(1, 3), 16);
+          const g = parseInt(hex.slice(3, 5), 16);
+          const b = parseInt(hex.slice(5, 7), 16);
+          return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        };
+        marker.style.backgroundColor = hexToRgba(annotation.color, 0.3);
+      }
+
+      marker.style.cursor = 'pointer';
+      marker.classList.add('custom-annotation');
+
+      // 添加点击事件
+      marker.addEventListener('click', handleAnnotationClick(annotation));
+
+      range.surroundContents(marker);
+      console.log('Custom annotation rendered:', annotation.id);
+    } catch (err) {
+      console.error('Error rendering custom annotation:', err);
+    }
+  }, [handleAnnotationClick]);
+
+  // 添加标注
+  const addAnnotation = useCallback((type, color) => {
+    if (!selectedText || !renditionRef.current) return;
+
+    const annotation = {
+      id: Date.now(),
+      type,
+      color,
+      text: selectedText.text,
+      cfiRange: selectedText.cfiRange,
+      createdAt: new Date().toISOString()
+    };
+
+    // 添加到标注列表
+    annotationsRef.current = [...annotationsRef.current, annotation];
+    setAnnotations(prev => [...prev, annotation]);
+
+    console.log('Adding annotation:', annotation);
+
+    // 渲染自定义标注
+    renderCustomAnnotation(annotation);
+
+    setShowToolbar(false);
+    setSelectedText(null);
+  }, [selectedText, renderCustomAnnotation]);
+
+  // 移除标注
+  const removeAnnotation = useCallback((annotationId) => {
+    const annotation = annotationsRef.current.find(a => a.id === annotationId);
+    if (!annotation || !renditionRef.current) return;
+
+    // 从DOM中移除自定义标注
+    const contents = renditionRef.current.getContents()[0];
+    if (contents) {
+      const marker = contents.document.querySelector(`[data-annotation-id="${annotationId}"]`);
+      if (marker) {
+        // 将marker的内容替换为纯文本
+        const parent = marker.parentNode;
+        while (marker.firstChild) {
+          parent.insertBefore(marker.firstChild, marker);
+        }
+        parent.removeChild(marker);
+        console.log('Custom annotation removed from DOM:', annotationId);
+      }
+    }
+
+    // 从列表中移除
+    annotationsRef.current = annotationsRef.current.filter(a => a.id !== annotationId);
+    setAnnotations(prev => prev.filter(a => a.id !== annotationId));
+
+    // 隐藏工具栏
+    setShowToolbar(false);
+    setSelectedAnnotation(null);
+  }, []);
+
+  useEffect(() => {
+    if (!url) return;
+
+    setLoading(true);
+    setError(null);
+
+    // 清理之前的资源
+    if (renditionRef.current) {
+      renditionRef.current.destroy();
+      renditionRef.current = null;
+    }
+    if (bookRef.current) {
+      bookRef.current.destroy();
+      bookRef.current = null;
+    }
+
+    let isMounted = true;
+
+    const loadBook = async () => {
+      try {
+        console.log('开始加载EPUB:', url, '模式:', flowMode);
+
+        // 先获取文件数据
+        const response = await fetch(url);
+        const arrayBuffer = await response.arrayBuffer();
+        console.log('文件已加载，大小:', arrayBuffer.byteLength);
+
+        // 创建book实例，传入ArrayBuffer
+        const book = ePub(arrayBuffer);
+        bookRef.current = book;
+        console.log('Book实例已创建');
+
+        // 等待book准备好
+        await book.ready;
+        console.log('Book已准备好');
+
+        if (!isMounted || !viewerRef.current) return;
+
+        // 获取容器尺寸
+        const container = viewerRef.current;
+        const rect = container.getBoundingClientRect();
+        const width = rect.width || container.offsetWidth;
+        const height = rect.height || container.offsetHeight;
+
+        console.log('容器尺寸:', width, height);
+
+        // 使用实际尺寸或默认值
+        const finalWidth = width > 0 ? width : 800;
+        const finalHeight = height > 0 ? height : 600;
+
+        console.log('最终尺寸:', finalWidth, finalHeight);
+
+        // 渲染到容器，根据模式设置flow参数
+        const rendition = book.renderTo(container, {
+          width: finalWidth,
+          height: flowMode === 'scrolled' ? '100%' : finalHeight,
+          spread: 'none',
+          flow: flowMode === 'scrolled' ? 'scrolled-doc' : 'paginated',
+          manager: flowMode === 'scrolled' ? 'continuous' : 'default',
+          allowScriptedContent: true
+        });
+
+        console.log('Rendition已创建, 模式:', flowMode);
+        renditionRef.current = rendition;
+
+        // 显示第一页
+        await rendition.display();
+        console.log('渲染完成');
+
+        if (!isMounted) return;
+
+        // 监听页面渲染事件，恢复标注
+        rendition.on('rendered', () => {
+          console.log('Page rendered, restoring annotations...');
+          // 恢复所有标注
+          annotationsRef.current.forEach(annotation => {
+            renderCustomAnnotation(annotation);
+          });
+        });
+
+        setLoading(false);
+
+        // 监听位置变化
+        rendition.on('relocated', (location) => {
+          console.log('位置变化:', location);
+          if (location && location.start && location.start.displayed) {
+            setCurrentPage(location.start.displayed.page);
+            setTotalPages(location.start.displayed.total);
+          }
+        });
+
+        // 绑定文本选择事件
+        rendition.on('selected', handleTextSelection);
+
+        // 监听点击事件来隐藏工具栏(当点击非选中文本区域时)
+        rendition.on('click', () => {
+          // 检查是否还有选中的文本
+          setTimeout(() => {
+            const contents = rendition.getContents()[0];
+            if (contents) {
+              const selection = contents.window.getSelection();
+              if (!selection || selection.isCollapsed) {
+                setShowToolbar(false);
+              }
+            }
+          }, 10);
+        });
+
+      } catch (err) {
+        console.error('加载错误:', err);
+        if (isMounted) {
+          setError('加载电子书失败: ' + err.message);
+          setLoading(false);
+        }
+      }
+    };
+
+    // 延迟加载以确保容器已渲染
+    const timer = setTimeout(() => {
+      loadBook();
+    }, 100);
+
+    // 清理函数
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+      if (renditionRef.current) {
+        renditionRef.current.destroy();
+        renditionRef.current = null;
+      }
+      if (bookRef.current) {
+        bookRef.current.destroy();
+        bookRef.current = null;
+      }
+    };
+  }, [url, flowMode, handleTextSelection, handleAnnotationClick, renderCustomAnnotation]);
+
+  const nextPage = () => {
+    renditionRef.current?.next();
+  };
+
+  const prevPage = () => {
+    renditionRef.current?.prev();
+  };
+
+  const toggleFlowMode = () => {
+    setFlowMode(prev => prev === 'paginated' ? 'scrolled' : 'paginated');
+  };
+
+  // 监听窗口尺寸变化,重新调整 rendition 尺寸
+  useEffect(() => {
+    if (!renditionRef.current || !viewerRef.current) return;
+
+    let resizeTimeout = null;
+
+    const handleResize = () => {
+      if (!viewerRef.current || !renditionRef.current) return;
+
+      // 清除之前的定时器
+      if (resizeTimeout) {
+        clearTimeout(resizeTimeout);
+      }
+
+      // 添加防抖,避免频繁调用
+      // 延迟到侧边栏动画完成后(0.3s)再执行 resize,减少视觉闪烁
+      resizeTimeout = setTimeout(() => {
+        const container = viewerRef.current;
+        const rect = container.getBoundingClientRect();
+        const width = rect.width || container.offsetWidth;
+        const height = rect.height || container.offsetHeight;
+
+        console.log('Resizing to:', width, height);
+
+        if (width > 0 && height > 0) {
+          try {
+            // 添加轻微的透明度过渡来柔化 EPUB 重新渲染的闪烁
+            if (container) {
+              container.style.opacity = '0.97';
+              setTimeout(() => {
+                container.style.opacity = '1';
+              }, 100);
+            }
+
+            renditionRef.current.resize(width, flowMode === 'scrolled' ? '100%' : height);
+          } catch (err) {
+            console.error('Resize error:', err);
+          }
+        }
+      }, 320); // 设置为 320ms,略大于侧边栏的 300ms 动画时长
+    };
+
+    // 使用 ResizeObserver 监听容器尺寸变化
+    const resizeObserver = new ResizeObserver(() => {
+      handleResize();
+    });
+
+    if (viewerRef.current) {
+      resizeObserver.observe(viewerRef.current);
+    }
+
+    // 也监听 window resize 作为备用
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      if (resizeTimeout) {
+        clearTimeout(resizeTimeout);
+      }
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [flowMode, loading]); // 添加 loading 依赖,确保加载完成后重新绑定监听器
+
+  // 点击其他地方隐藏工具栏
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (showToolbar && !e.target.closest('.annotation-toolbar')) {
+        setShowToolbar(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showToolbar]);
+
+  if (!url) {
+    return (
+      <div className="epub-placeholder">
+        <p>请上传epub文件</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="epub-placeholder">
+        <p style={{ color: 'red' }}>错误: {error}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="epub-reader-container">
+      {loading && (
+        <div className="epub-loading">
+          <p>正在加载电子书...</p>
+        </div>
+      )}
+      <div className="epub-viewer" ref={viewerRef}></div>
+
+      {/* 标注工具栏 */}
+      {showToolbar && (
+        <div
+          className="annotation-toolbar"
+          style={{
+            position: 'absolute',
+            left: `${toolbarPosition.x}px`,
+            top: `${toolbarPosition.y}px`,
+            transform: 'translateX(-50%)'
+          }}
+        >
+          {selectedAnnotation ? (
+            // 如果选中了已有标注，显示删除按钮
+            <div
+              className="toolbar-btn delete-btn"
+              onClick={() => removeAnnotation(selectedAnnotation.id)}
+              title="删除标注"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                <path d="M10 11v6M14 11v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </div>
+          ) : (
+            // 否则显示添加标注的按钮
+            <>
+              <div
+                className="toolbar-btn highlight-yellow"
+                onClick={() => addAnnotation('highlight', '#FFD54F')}
+                title="黄色高亮"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#FFD54F" opacity="0.6"/>
+                </svg>
+              </div>
+              <div
+                className="toolbar-btn highlight-green"
+                onClick={() => addAnnotation('highlight', '#81C784')}
+                title="绿色高亮"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#81C784" opacity="0.6"/>
+                </svg>
+              </div>
+              <div
+                className="toolbar-btn highlight-blue"
+                onClick={() => addAnnotation('highlight', '#64B5F6')}
+                title="蓝色高亮"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#64B5F6" opacity="0.6"/>
+                </svg>
+              </div>
+              <div
+                className="toolbar-btn highlight-red"
+                onClick={() => addAnnotation('highlight', '#E57373')}
+                title="红色高亮"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#E57373" opacity="0.6"/>
+                </svg>
+              </div>
+              <div className="toolbar-divider"></div>
+              <div
+                className="toolbar-btn underline-btn"
+                onClick={() => addAnnotation('underline', '#007AFF')}
+                title="下划线"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M6 20h12M7 4v7a5 5 0 0 0 10 0V4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                </svg>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="epub-controls">
+        <div className="control-left">
+          <div
+            className="mode-toggle-btn"
+            onClick={toggleFlowMode}
+            disabled={!renditionRef.current}
+            title={flowMode === 'paginated' ? '切换到滚动模式' : '切换到翻页模式'}
+          >
+            {flowMode === 'paginated' ? '📖 翻页模式' : '📜 滚动模式'}
+          </div>
+        </div>
+
+        <div className="control-center">
+          {flowMode === 'paginated' && (
+            <>
+              <button onClick={prevPage} disabled={!renditionRef.current}>
+                上一页
+              </button>
+              <span className="page-info">
+                {currentPage} / {totalPages}
+              </span>
+              <button onClick={nextPage} disabled={!renditionRef.current}>
+                下一页
+              </button>
+            </>
+          )}
+          {flowMode === 'scrolled' && (
+            <span className="scroll-hint">
+              使用鼠标滚轮或触摸板滚动阅读
+            </span>
+          )}
+        </div>
+
+        <div className="control-right"></div>
+      </div>
+    </div>
+  );
+};
+
+export default EpubReader;
