@@ -8,7 +8,7 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-const EpubReader = ({ url }) => {
+const EpubReader = ({ url, onAnnotationsChange }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
   const bookRef = useRef(null);
@@ -178,16 +178,22 @@ const EpubReader = ({ url }) => {
 
     // 添加到标注列表
     annotationsRef.current = [...annotationsRef.current, annotation];
-    setAnnotations(prev => [...prev, annotation]);
+    const newAnnotations = [...annotationsRef.current];
+    setAnnotations(newAnnotations);
 
     console.log('Adding annotation:', annotation);
+
+    // 通知父组件标注已更新
+    if (onAnnotationsChange) {
+      onAnnotationsChange(newAnnotations);
+    }
 
     // 渲染自定义标注
     renderCustomAnnotation(annotation);
 
     setShowToolbar(false);
     setSelectedText(null);
-  }, [selectedText, renderCustomAnnotation]);
+  }, [selectedText, renderCustomAnnotation, onAnnotationsChange]);
 
   // 移除标注
   const removeAnnotation = useCallback((annotationId) => {
@@ -211,12 +217,18 @@ const EpubReader = ({ url }) => {
 
     // 从列表中移除
     annotationsRef.current = annotationsRef.current.filter(a => a.id !== annotationId);
-    setAnnotations(prev => prev.filter(a => a.id !== annotationId));
+    const newAnnotations = [...annotationsRef.current];
+    setAnnotations(newAnnotations);
+
+    // 通知父组件标注已更新
+    if (onAnnotationsChange) {
+      onAnnotationsChange(newAnnotations);
+    }
 
     // 隐藏工具栏
     setShowToolbar(false);
     setSelectedAnnotation(null);
-  }, []);
+  }, [onAnnotationsChange]);
 
   useEffect(() => {
     if (!url) return;

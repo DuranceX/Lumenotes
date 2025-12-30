@@ -5,6 +5,7 @@ const Sidebar = ({
   items = [],
   currentFile,
   currentFolderId,
+  annotations = [],
   onFileSelect,
   onCreateFolder,
   onDeleteItem,
@@ -54,6 +55,16 @@ const Sidebar = ({
   // 统计文件总数
   const getTotalFileCount = () => {
     return items.filter(item => item.type === 'file').length;
+  };
+
+  // 统计标注总数
+  const getTotalAnnotationCount = () => {
+    return annotations.length;
+  };
+
+  // 统计高亮数量
+  const getHighlightCount = () => {
+    return annotations.filter(a => a.type === 'highlight').length;
   };
 
   // 渲染树形项目
@@ -187,8 +198,8 @@ const Sidebar = ({
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
-                <span className="nav-label">注释</span>
-                <span className="nav-count">0</span>
+                <span className="nav-label">标注</span>
+                <span className="nav-count">{getTotalAnnotationCount()}</span>
               </a>
 
               <a
@@ -200,7 +211,7 @@ const Sidebar = ({
                   <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
                 <span className="nav-label">高亮</span>
-                <span className="nav-count">0</span>
+                <span className="nav-count">{getHighlightCount()}</span>
               </a>
 
               <a

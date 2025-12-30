@@ -8,6 +8,7 @@ function App() {
   const [items, setItems] = useState([])
   const [currentFile, setCurrentFile] = useState(null)
   const [currentFolderId, setCurrentFolderId] = useState(null) // 当前选中的文件夹
+  const [annotations, setAnnotations] = useState([]) // 所有标注
 
   const handleFileUpload = (event) => {
     const file = event.target.files[0]
@@ -110,6 +111,7 @@ function App() {
           items={items}
           currentFile={currentFile}
           currentFolderId={currentFolderId}
+          annotations={annotations}
           onFileSelect={handleFileSelect}
           onCreateFolder={handleCreateFolder}
           onDeleteItem={handleDeleteItem}
@@ -118,7 +120,10 @@ function App() {
 
         {/* 阅读区域 */}
         <main className="app-main">
-          <EpubReader url={currentFile?.url} />
+          <EpubReader
+            url={currentFile?.url}
+            onAnnotationsChange={setAnnotations}
+          />
         </main>
       </div>
     </div>
