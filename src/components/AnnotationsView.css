@@ -215,6 +215,50 @@
   background-color: rgba(0, 0, 0, 0.03);
 }
 
+/* 显眼的注释内容显示 */
+.card-note-prominent {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #1f2225;
+  word-break: break-word;
+  margin-top: 12px;
+  font-weight: 500;
+}
+
+/* 注释内容（带样式，已弃用，保留用于向后兼容） */
+.card-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background-color: rgba(0, 0, 0, 0.02);
+  border-radius: 6px;
+  border-left: 2px solid #86868b;
+}
+
+.card-note-icon {
+  flex-shrink: 0;
+  color: #86868b;
+  margin-top: 2px;
+}
+
+.card-note-icon svg {
+  display: block;
+}
+
+.card-note-text {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #1f2225;
+  word-break: break-word;
+}
+
+.annotation-card:hover .card-note {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
 /* 卡片底部 */
 .card-footer {
   display: flex;

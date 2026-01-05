@@ -123,6 +123,7 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick, onDeleteAnnota
               <option value="all">全部</option>
               <option value="highlight">高亮</option>
               <option value="underline">下划线</option>
+              <option value="note">注释</option>
             </select>
           </div>
 
@@ -256,27 +257,54 @@ const AnnotationCard = ({ annotation, fileName, onClick, onContextMenu }) => {
             color: annotation.color
           }}
         >
-          {annotation.type === 'highlight' ? '高亮' : '下划线'}
+          {annotation.type === 'highlight' ? '高亮' : annotation.type === 'underline' ? '下划线' : '注释'}
         </span>
       </div>
 
       {/* 标注内容 */}
       <div className="card-content">
-        <div
-          className={`card-text ${annotation.type}`}
-          style={
-            annotation.type === 'highlight'
-              ? {
-                  borderLeftColor: annotation.color,
-                  backgroundColor: `${annotation.color}20`
-                }
-              : {
-                  borderLeftColor: annotation.color
-                }
-          }
-        >
-          {annotation.text}
-        </div>
+        {annotation.type === 'note' ? (
+          // 纯注释 - 引用文本保留样式，注释文本更显眼
+          <>
+            <div
+              className="card-text"
+              style={{
+                borderLeftColor: annotation.color
+              }}
+            >
+              {annotation.text}
+            </div>
+            <div className="card-note-prominent">
+              {annotation.note}
+            </div>
+          </>
+        ) : (
+          // 高亮或下划线 - 显示引用文本
+          <>
+            <div
+              className={`card-text ${annotation.type}`}
+              style={
+                annotation.type === 'highlight'
+                  ? {
+                      borderLeftColor: annotation.color,
+                      backgroundColor: `${annotation.color}20`
+                    }
+                  : {
+                      borderLeftColor: annotation.color
+                    }
+              }
+            >
+              {annotation.text}
+            </div>
+
+            {/* 如果有注释内容，显示注释 */}
+            {annotation.note && (
+              <div className="card-note-prominent">
+                {annotation.note}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* 颜色指示器 */}

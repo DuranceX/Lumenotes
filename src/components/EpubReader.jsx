@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import ePub from 'epubjs';
 import JSZip from 'jszip';
 import annotationDB from '../utils/annotationDB';
+import NoteDialog from './NoteDialog';
 import './EpubReader.css';
 
 // 配置 epubjs 使用 JSZip
@@ -33,6 +34,9 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
   const [toolbarPosition, setToolbarPosition] = useState({ x: 0, y: 0 });
   const [selectedText, setSelectedText] = useState(null); // 当前选中的文本信息
   const [selectedAnnotation, setSelectedAnnotation] = useState(null); // 当前选中的已有标注
+  const [showNoteDialog, setShowNoteDialog] = useState(false); // 是否显示注释对话框
+  const [noteDialogMode, setNoteDialogMode] = useState('add'); // 'add' 或 'edit'
+  const [editingNote, setEditingNote] = useState(null); // 正在编辑的注释
 
   // 保存 flowMode 到 localStorage
   useEffect(() => {
@@ -176,14 +180,35 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
         marker.setAttribute('data-annotation-id', annotation.id);
         marker.setAttribute('data-annotation-type', annotation.type);
 
-        if (annotation.type === 'underline') {
+        if (annotation.type === 'note') {
+          // 纯注释 - 使用虚线下划线
           marker.style.textDecoration = 'underline';
           marker.style.textDecorationColor = annotation.color;
           marker.style.textDecorationThickness = '2px';
+          marker.style.textDecorationStyle = 'dashed';
           marker.style.textUnderlineOffset = '2px';
+        } else if (annotation.type === 'underline') {
+          // 下划线
+          if (annotation.note) {
+            // 如果有注释，使用双重下划线（实线 + 虚线）
+            marker.style.textDecoration = 'underline';
+            marker.style.textDecorationColor = annotation.color;
+            marker.style.textDecorationThickness = '2px';
+            marker.style.textDecorationStyle = 'solid';
+            marker.style.textUnderlineOffset = '2px';
+
+            // 添加虚线效果通过伪元素（使用 CSS 变量）
+            marker.style.setProperty('--note-color', annotation.color);
+            marker.classList.add('has-note');
+          } else {
+            // 无注释时使用普通实线下划线
+            marker.style.textDecoration = 'underline';
+            marker.style.textDecorationColor = annotation.color;
+            marker.style.textDecorationThickness = '2px';
+            marker.style.textUnderlineOffset = '2px';
+          }
         } else {
           // 高亮 - 使用rgba颜色实现半透明背景，不影响文字
-          // 将颜色转换为rgba格式
           const hexToRgba = (hex, alpha) => {
             const r = parseInt(hex.slice(1, 3), 16);
             const g = parseInt(hex.slice(3, 5), 16);
@@ -191,6 +216,20 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
             return `rgba(${r}, ${g}, ${b}, ${alpha})`;
           };
           marker.style.backgroundColor = hexToRgba(annotation.color, 0.3);
+
+          // 如果高亮有注释，添加虚线下划线
+          if (annotation.note) {
+            marker.style.textDecoration = 'underline';
+            marker.style.textDecorationColor = '#666666';
+            marker.style.textDecorationThickness = '2px';
+            marker.style.textDecorationStyle = 'dashed';
+            marker.style.textUnderlineOffset = '2px';
+          }
+        }
+
+        // 如果有注释内容，添加 hover 提示
+        if (annotation.note) {
+          marker.setAttribute('title', annotation.note);
         }
 
         marker.style.cursor = 'pointer';
@@ -252,7 +291,148 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
     setSelectedText(null);
   }, [selectedText]);
 
-  // 移除标注
+  // 打开添加注释对话框
+  const openAddNoteDialog = useCallback(() => {
+    setNoteDialogMode('add');
+    setEditingNote(null);
+    setShowNoteDialog(true);
+  }, []);
+
+  // 打开编辑注释对话框
+  const openEditNoteDialog = useCallback(() => {
+    if (selectedAnnotation && selectedAnnotation.note) {
+      setNoteDialogMode('edit');
+      setEditingNote(selectedAnnotation);
+      setShowNoteDialog(true);
+    }
+  }, [selectedAnnotation]);
+
+  // 添加注释（从选中文本）
+  const addNote = useCallback((noteText) => {
+    if (!selectedText || !renditionRef.current) return;
+
+    const annotation = {
+      id: Date.now(),
+      type: 'note',
+      color: '#666666',
+      text: selectedText.text,
+      note: noteText,
+      cfiRange: selectedText.cfiRange,
+      createdAt: new Date().toISOString()
+    };
+
+    // 添加到标注列表
+    annotationsRef.current = [...annotationsRef.current, annotation];
+    const newAnnotations = [...annotationsRef.current];
+    setAnnotations(newAnnotations);
+
+    console.log('Adding note:', annotation);
+
+    // 通知父组件标注已更新（传递 fileId）
+    if (onAnnotationsChangeRef.current) {
+      onAnnotationsChangeRef.current(newAnnotations, `file-${fileId}`);
+    }
+
+    // 渲染自定义标注
+    renderCustomAnnotationRef.current(annotation);
+
+    setShowNoteDialog(false);
+    setShowToolbar(false);
+    setSelectedText(null);
+  }, [selectedText, fileId]);
+
+  // 为已有标注添加注释
+  const addNoteToAnnotation = useCallback((noteText) => {
+    if (!selectedAnnotation || !renditionRef.current) return;
+
+    // 找到标注并添加注释
+    const annotationIndex = annotationsRef.current.findIndex(a => a.id === selectedAnnotation.id);
+    if (annotationIndex === -1) return;
+
+    const updatedAnnotation = {
+      ...annotationsRef.current[annotationIndex],
+      note: noteText
+    };
+
+    annotationsRef.current[annotationIndex] = updatedAnnotation;
+    const newAnnotations = [...annotationsRef.current];
+    setAnnotations(newAnnotations);
+
+    console.log('Note added to annotation:', updatedAnnotation);
+
+    // 通知父组件标注已更新
+    if (onAnnotationsChangeRef.current) {
+      onAnnotationsChangeRef.current(newAnnotations, `file-${fileId}`);
+    }
+
+    // 重新渲染标注
+    const contents = renditionRef.current.getContents()[0];
+    if (contents) {
+      const marker = contents.document.querySelector(`[data-annotation-id="${selectedAnnotation.id}"]`);
+      if (marker) {
+        marker.parentNode.removeChild(marker);
+      }
+    }
+    renderCustomAnnotationRef.current(updatedAnnotation);
+
+    setShowNoteDialog(false);
+    setShowToolbar(false);
+    setSelectedAnnotation(null);
+  }, [selectedAnnotation, fileId]);
+
+  // 更新注释
+  const updateNote = useCallback((noteText) => {
+    if (!editingNote || !renditionRef.current) return;
+
+    const annotationIndex = annotationsRef.current.findIndex(a => a.id === editingNote.id);
+    if (annotationIndex === -1) return;
+
+    const updatedAnnotation = {
+      ...annotationsRef.current[annotationIndex],
+      note: noteText
+    };
+
+    annotationsRef.current[annotationIndex] = updatedAnnotation;
+    const newAnnotations = [...annotationsRef.current];
+    setAnnotations(newAnnotations);
+
+    console.log('Note updated:', updatedAnnotation);
+
+    // 通知父组件标注已更新
+    if (onAnnotationsChangeRef.current) {
+      onAnnotationsChangeRef.current(newAnnotations, `file-${fileId}`);
+    }
+
+    // 重新渲染标注
+    const contents = renditionRef.current.getContents()[0];
+    if (contents) {
+      const marker = contents.document.querySelector(`[data-annotation-id="${editingNote.id}"]`);
+      if (marker) {
+        marker.parentNode.removeChild(marker);
+      }
+    }
+    renderCustomAnnotationRef.current(updatedAnnotation);
+
+    setShowNoteDialog(false);
+    setShowToolbar(false);
+    setEditingNote(null);
+    setSelectedAnnotation(null);
+  }, [editingNote, fileId]);
+
+  // 处理注释对话框确认
+  const handleNoteConfirm = useCallback((noteText) => {
+    if (noteDialogMode === 'edit') {
+      updateNote(noteText);
+    } else if (selectedAnnotation) {
+      // 为已有标注添加注释
+      addNoteToAnnotation(noteText);
+    } else {
+      // 添加新注释
+      addNote(noteText);
+    }
+  }, [noteDialogMode, selectedAnnotation, updateNote, addNoteToAnnotation, addNote]);
+
+  // 移除标注（包括所有关联的注释）
   const removeAnnotation = useCallback((annotationId) => {
     const annotation = annotationsRef.current.find(a => a.id === annotationId);
     if (!annotation || !renditionRef.current) return;
@@ -285,7 +465,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
     // 隐藏工具栏
     setShowToolbar(false);
     setSelectedAnnotation(null);
-  }, []);
+  }, [fileId]);
 
   useEffect(() => {
     // 需要 fileData 和 fileId 才能加载
@@ -433,6 +613,14 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
 
         setLoading(false);
 
+        // 初始加载完成后，延迟渲染标注（确保第一次打开时标注能显示）
+        setTimeout(() => {
+          console.log('Initial render complete, rendering annotations...');
+          annotationsRef.current.forEach(annotation => {
+            renderCustomAnnotationRef.current(annotation);
+          });
+        }, 300);
+
         // 监听位置变化
         rendition.on('relocated', async (location) => {
           console.log('位置变化:', location);
@@ -457,6 +645,13 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
             } catch (dbError) {
               console.error('Failed to save reading progress:', dbError);
             }
+
+            // 在位置变化后也尝试渲染标注（确保滚动模式下标注及时显示）
+            setTimeout(() => {
+              annotationsRef.current.forEach(annotation => {
+                renderCustomAnnotationRef.current(annotation);
+              });
+            }, 100);
           }
         });
 
@@ -633,6 +828,21 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
     };
   }, [flowMode, loading]); // 添加 loading 依赖,确保加载完成后重新绑定监听器
 
+  // 监听 flowMode 变化，切换模式后重新渲染标注
+  useEffect(() => {
+    if (!renditionRef.current || loading) return;
+
+    // 延迟渲染，等待模式切换动画完成
+    const timer = setTimeout(() => {
+      console.log('Flow mode changed, re-rendering annotations...');
+      annotationsRef.current.forEach(annotation => {
+        renderCustomAnnotationRef.current(annotation);
+      });
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [flowMode, loading]);
+
   // 点击其他地方隐藏工具栏
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -737,17 +947,73 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
           }}
         >
           {selectedAnnotation ? (
-            // 如果选中了已有标注，显示删除按钮
-            <div
-              className="toolbar-btn delete-btn"
-              onClick={() => removeAnnotation(selectedAnnotation.id)}
-              title="删除标注"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M10 11v6M14 11v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </div>
+            // 如果选中了已有标注
+            <>
+              {selectedAnnotation.type === 'note' ? (
+                // 如果是纯注释，显示编辑和删除按钮
+                <>
+                  <div
+                    className="toolbar-btn edit-btn"
+                    onClick={openEditNoteDialog}
+                    title="编辑注释"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </div>
+                  <div
+                    className="toolbar-btn delete-btn"
+                    onClick={() => removeAnnotation(selectedAnnotation.id)}
+                    title="删除注释"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                      <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M10 11v6M14 11v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </div>
+                </>
+              ) : (
+                // 如果是高亮或下划线，显示添加注释和删除按钮
+                <>
+                  {!selectedAnnotation.note && (
+                    <div
+                      className="toolbar-btn note-btn"
+                      onClick={openAddNoteDialog}
+                      title="添加注释"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 3v4a1 1 0 0 0 1 1h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M9 13h6M9 17h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </div>
+                  )}
+                  {selectedAnnotation.note && (
+                    <div
+                      className="toolbar-btn edit-btn"
+                      onClick={openEditNoteDialog}
+                      title="编辑注释"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </div>
+                  )}
+                  <div
+                    className="toolbar-btn delete-btn"
+                    onClick={() => removeAnnotation(selectedAnnotation.id)}
+                    title="删除标注"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                      <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="M10 11v6M14 11v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </div>
+                </>
+              )}
+            </>
           ) : (
             // 否则显示添加标注的按钮
             <>
@@ -797,6 +1063,18 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
                   <path d="M6 20h12M7 4v7a5 5 0 0 0 10 0V4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
                 </svg>
               </div>
+              <div className="toolbar-divider"></div>
+              <div
+                className="toolbar-btn note-btn"
+                onClick={openAddNoteDialog}
+                title="添加注释"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M14 3v4a1 1 0 0 0 1 1h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M9 13h6M9 17h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
             </>
           )}
         </div>
@@ -837,6 +1115,19 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
 
         <div className="control-right"></div>
       </div>
+
+      {/* 注释对话框 */}
+      {showNoteDialog && (
+        <NoteDialog
+          title={noteDialogMode === 'edit' ? '编辑注释' : '添加注释'}
+          initialNote={editingNote?.note || ''}
+          onConfirm={handleNoteConfirm}
+          onCancel={() => {
+            setShowNoteDialog(false);
+            setEditingNote(null);
+          }}
+        />
+      )}
     </div>
   );
 };

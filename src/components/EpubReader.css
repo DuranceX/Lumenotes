@@ -278,3 +278,18 @@ svg.epub-annotation > rect {
 svg.epub-annotation > path {
   stroke-width: 2px !important;
 }
+
+/* 下划线标注带注释时的双重下划线效果 */
+.custom-annotation.has-note {
+  position: relative;
+}
+
+.custom-annotation.has-note::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  border-bottom: 2px dashed var(--note-color, #666666);
+  pointer-events: none;
+}
