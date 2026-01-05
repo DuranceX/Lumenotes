@@ -65,12 +65,12 @@ const Sidebar = ({
     return items.filter(item => item.type === 'file').length;
   };
 
-  // 统计标注总数
+  // 统计所有文档的标注总数
   const getTotalAnnotationCount = () => {
     return annotations.length;
   };
 
-  // 统计高亮数量
+  // 统计所有文档的高亮数量
   const getHighlightCount = () => {
     return annotations.filter(a => a.type === 'highlight').length;
   };
@@ -330,7 +330,6 @@ const Sidebar = ({
                 onClick={(e) => {
                   e.preventDefault();
                   setActiveSection('annotations');
-                  if (onClearFileSelection) onClearFileSelection();
                 }}
               >
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -346,7 +345,6 @@ const Sidebar = ({
                 onClick={(e) => {
                   e.preventDefault();
                   setActiveSection('highlights');
-                  if (onClearFileSelection) onClearFileSelection();
                 }}
               >
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">

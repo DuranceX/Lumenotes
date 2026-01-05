@@ -45,7 +45,7 @@ const LibraryView = ({ items, onFileSelect }) => {
 
   // 移除文件扩展名
   const getDisplayName = (filename) => {
-    return filename.replace(/\.epub$/i, '');
+    return filename.replace(/\.[^.]+$/, '');
   };
 
   const files = getFiles();

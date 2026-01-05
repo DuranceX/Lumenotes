@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Sidebar from './components/Sidebar'
 import EpubReader from './components/EpubReader'
 import LibraryView from './components/LibraryView'
+import AnnotationsView from './components/AnnotationsView'
 import LoadingDialog from './components/LoadingDialog'
 import annotationDB from './utils/annotationDB'
 import './App.css'
@@ -13,10 +14,11 @@ function App() {
   const [currentFolderId, setCurrentFolderId] = useState(null) // 当前选中的文件夹
   const [annotations, setAnnotations] = useState([]) // 所有标注
   const [dbReady, setDbReady] = useState(false) // 数据库是否已准备好
-  const [activeView, setActiveView] = useState('library') // 'library' 或 'reader'
+  const [activeView, setActiveView] = useState('library') // 'library', 'reader', 或 'annotations'
   const [activeSection, setActiveSection] = useState('all') // 侧边栏激活的菜单项
   const [isLoading, setIsLoading] = useState(false) // 全局加载状态
   const [loadingMessage, setLoadingMessage] = useState('') // 加载提示信息
+  const [initialCfi, setInitialCfi] = useState(null) // 初始CFI位置，用于跳转到标注位置
 
   // 初始化数据库并加载所有数据
   useEffect(() => {
@@ -46,8 +48,19 @@ function App() {
   }, []);
 
   // 处理标注变化并保存到数据库
-  const handleAnnotationsChange = async (newAnnotations, fileIdentifier) => {
-    setAnnotations(newAnnotations);
+  const handleAnnotationsChange = useCallback(async (newAnnotations, fileIdentifier) => {
+    // 更新全局标注状态：保留其他文件的标注，只更新当前文件的标注
+    setAnnotations(prevAnnotations => {
+      // 过滤掉当前文件的旧标注
+      const otherFileAnnotations = prevAnnotations.filter(a => a.fileUrl !== fileIdentifier);
+      // 为新标注添加 fileUrl
+      const newAnnotationsWithFile = newAnnotations.map(ann => ({
+        ...ann,
+        fileUrl: fileIdentifier
+      }));
+      // 合并其他文件的标注和当前文件的新标注
+      return [...otherFileAnnotations, ...newAnnotationsWithFile];
+    });
 
     if (!dbReady) return;
 
@@ -75,7 +88,7 @@ function App() {
     } catch (error) {
       console.error('Failed to save annotations:', error);
     }
-  };
+  }, [dbReady]);
 
   const handleFileUpload = async (event) => {
     const file = event.target.files[0]
@@ -163,6 +176,64 @@ function App() {
     setCurrentFile(null)
     setActiveView('library') // 切换回资料库视图
     setActiveSection('all') // 恢复"所有文档"的选中状态
+  }
+
+  // 处理侧边栏菜单项切换
+  const handleActiveSectionChange = (section) => {
+    setActiveSection(section)
+
+    // 根据菜单项切换视图
+    if (section === 'all') {
+      setActiveView('library')
+      setCurrentFile(null)
+    } else if (section === 'annotations') {
+      setActiveView('annotations')
+      setCurrentFile(null)
+    } else if (section === 'highlights') {
+      setActiveView('annotations')
+      setCurrentFile(null)
+    }
+  }
+
+  // 处理标注点击，跳转到对应文件和位置
+  const handleAnnotationClick = async (annotation) => {
+    // 从 fileUrl 中提取文件 ID (格式: file-{id})
+    const fileId = annotation.fileUrl.replace('file-', '')
+    const file = items.find(item => item.id === parseInt(fileId))
+
+    if (!file) {
+      console.error('File not found for annotation:', annotation)
+      return
+    }
+
+    console.log('Annotation clicked:', {
+      fileId,
+      currentFileId: currentFile?.id,
+      isSameFile: currentFile?.id === parseInt(fileId),
+      cfiRange: annotation.cfiRange
+    })
+
+    // 设置初始 CFI 位置
+    setInitialCfi(annotation.cfiRange)
+
+    // 设置当前文件并切换到阅读视图
+    setCurrentFile(file)
+    setActiveView('reader')
+    setActiveSection(null)
+
+    // 记录阅读历史
+    if (dbReady) {
+      try {
+        const historyEntry = {
+          fileUrl: `file-${file.id}`,
+          fileName: file.name,
+          action: 'open_from_annotation'
+        }
+        await annotationDB.addReadingHistory(historyEntry)
+      } catch (error) {
+        console.error('Failed to record reading history:', error)
+      }
+    }
   }
 
   const handleCreateFolder = async (folderName, parentId = null) => {
@@ -260,6 +331,11 @@ function App() {
     }
   }
 
+  // 创建稳定的 onCfiChange 回调
+  const handleCfiChange = useCallback(() => {
+    setInitialCfi(null)
+  }, [])
+
   return (
     <div className="app">
       {/* 全局加载对话框 */}
@@ -271,7 +347,11 @@ function App() {
           <h1 className="app-title">Reader</h1>
         </div>
         <div className="toolbar-center">
-          {currentFile && <span className="current-file-name">{currentFile.name}</span>}
+          {currentFile && (
+            <span className="current-file-name">
+              {currentFile.name.replace(/\.[^.]+$/, '')}
+            </span>
+          )}
         </div>
         <div className="toolbar-right">
           <input
@@ -303,7 +383,7 @@ function App() {
           onFolderSelect={setCurrentFolderId}
           onMoveItem={handleMoveItem}
           onClearFileSelection={handleClearFileSelection}
-          onActiveSectionChange={setActiveSection}
+          onActiveSectionChange={handleActiveSectionChange}
         />
 
         {/* 主内容区域 */}
@@ -313,15 +393,22 @@ function App() {
               items={items}
               onFileSelect={handleFileSelect}
             />
-          ) : (
-            <EpubReader
-              fileData={currentFile?.fileData}
-              fileId={currentFile?.id}
-              onAnnotationsChange={(newAnnotations) =>
-                handleAnnotationsChange(newAnnotations, `file-${currentFile?.id}`)
-              }
+          ) : activeView === 'annotations' ? (
+            <AnnotationsView
+              annotations={annotations}
+              items={items}
+              onAnnotationClick={handleAnnotationClick}
             />
-          )}
+          ) : currentFile ? (
+            <EpubReader
+              key={currentFile.id} // 使用 key 确保切换文件时重新加载
+              fileData={currentFile.fileData}
+              fileId={currentFile.id}
+              initialCfi={initialCfi}
+              onAnnotationsChange={handleAnnotationsChange}
+              onCfiChange={handleCfiChange}
+            />
+          ) : null}
         </main>
       </div>
     </div>

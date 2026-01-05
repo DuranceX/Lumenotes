@@ -9,21 +9,35 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
+const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiChange }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
   const bookRef = useRef(null);
   const annotationsRef = useRef([]); // 使用 ref 避免重新加载
+  const initialCfiRef = useRef(initialCfi); // 使用 ref 存储 initialCfi,避免依赖链
+
+  // 更新 initialCfiRef 当 initialCfi prop 变化时
+  useEffect(() => {
+    initialCfiRef.current = initialCfi;
+  }, [initialCfi]);
+
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [flowMode, setFlowMode] = useState('paginated'); // 'paginated' 或 'scrolled'
+  const [flowMode, setFlowMode] = useState(() => {
+    return localStorage.getItem('epubFlowMode') || 'paginated';
+  }); // 'paginated' 或 'scrolled'
   const [annotations, setAnnotations] = useState([]); // 存储所有标注（用于UI显示）
   const [showToolbar, setShowToolbar] = useState(false);
   const [toolbarPosition, setToolbarPosition] = useState({ x: 0, y: 0 });
   const [selectedText, setSelectedText] = useState(null); // 当前选中的文本信息
   const [selectedAnnotation, setSelectedAnnotation] = useState(null); // 当前选中的已有标注
+
+  // 保存 flowMode 到 localStorage
+  useEffect(() => {
+    localStorage.setItem('epubFlowMode', flowMode);
+  }, [flowMode]);
 
   // 处理文本选择（添加新标注）
   const handleTextSelection = useCallback((cfiRange, contents) => {
@@ -116,13 +130,25 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
     };
   }, []);
 
+  // 使用 ref 保存 handleAnnotationClick 避免依赖链
+  const handleAnnotationClickRef = useRef(handleAnnotationClick);
+  useEffect(() => {
+    handleAnnotationClickRef.current = handleAnnotationClick;
+  }, [handleAnnotationClick]);
+
   // 渲染自定义标注到DOM
   const renderCustomAnnotation = useCallback((annotation) => {
-    if (!renditionRef.current) return;
+    if (!renditionRef.current) {
+      console.log('renderCustomAnnotation: No rendition');
+      return;
+    }
 
     // 获取所有内容区域，确保在所有可见页面渲染标注
     const allContents = renditionRef.current.getContents();
-    if (!allContents || allContents.length === 0) return;
+    if (!allContents || allContents.length === 0) {
+      console.log('renderCustomAnnotation: No contents');
+      return;
+    }
 
     // 遍历所有内容区域
     allContents.forEach(contents => {
@@ -132,6 +158,7 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
         const range = renditionRef.current.getRange(annotation.cfiRange);
         if (!range) {
           // CFI不在当前页面，跳过
+          console.debug(`Annotation ${annotation.id} not in current page`);
           return;
         }
 
@@ -141,6 +168,7 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
         );
         if (existingMarker) {
           // 已经存在，不需要重复渲染
+          console.debug(`Annotation ${annotation.id} already rendered`);
           return;
         }
 
@@ -168,16 +196,29 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
         marker.style.cursor = 'pointer';
         marker.classList.add('custom-annotation');
 
-        // 添加点击事件
-        marker.addEventListener('click', handleAnnotationClick(annotation));
+        // 使用 ref 中的最新版本
+        marker.addEventListener('click', handleAnnotationClickRef.current(annotation));
 
         range.surroundContents(marker);
-        console.log('Custom annotation rendered:', annotation.id);
+        console.debug(`Successfully rendered annotation ${annotation.id}`);
       } catch (err) {
-        console.error('Error rendering custom annotation:', err);
+        // CFI 可能因为 DOM 结构变化而失效
+        console.warn(`Failed to render annotation ${annotation.id}:`, err.message, 'CFI:', annotation.cfiRange);
       }
     });
-  }, [handleAnnotationClick]);
+  }, []);
+
+  // 使用 ref 保存 renderCustomAnnotation 避免依赖
+  const renderCustomAnnotationRef = useRef(renderCustomAnnotation);
+  useEffect(() => {
+    renderCustomAnnotationRef.current = renderCustomAnnotation;
+  }, [renderCustomAnnotation]);
+
+  // 使用 ref 保存 onAnnotationsChange 避免依赖
+  const onAnnotationsChangeRef = useRef(onAnnotationsChange);
+  useEffect(() => {
+    onAnnotationsChangeRef.current = onAnnotationsChange;
+  }, [onAnnotationsChange]);
 
   // 添加标注
   const addAnnotation = useCallback((type, color) => {
@@ -199,17 +240,17 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
 
     console.log('Adding annotation:', annotation);
 
-    // 通知父组件标注已更新
-    if (onAnnotationsChange) {
-      onAnnotationsChange(newAnnotations);
+    // 通知父组件标注已更新（传递 fileId）
+    if (onAnnotationsChangeRef.current) {
+      onAnnotationsChangeRef.current(newAnnotations, `file-${fileId}`);
     }
 
     // 渲染自定义标注
-    renderCustomAnnotation(annotation);
+    renderCustomAnnotationRef.current(annotation);
 
     setShowToolbar(false);
     setSelectedText(null);
-  }, [selectedText, renderCustomAnnotation, onAnnotationsChange]);
+  }, [selectedText]);
 
   // 移除标注
   const removeAnnotation = useCallback((annotationId) => {
@@ -236,15 +277,15 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
     const newAnnotations = [...annotationsRef.current];
     setAnnotations(newAnnotations);
 
-    // 通知父组件标注已更新
-    if (onAnnotationsChange) {
-      onAnnotationsChange(newAnnotations);
+    // 通知父组件标注已更新（传递 fileId）
+    if (onAnnotationsChangeRef.current) {
+      onAnnotationsChangeRef.current(newAnnotations, `file-${fileId}`);
     }
 
     // 隐藏工具栏
     setShowToolbar(false);
     setSelectedAnnotation(null);
-  }, [onAnnotationsChange]);
+  }, []);
 
   useEffect(() => {
     // 需要 fileData 和 fileId 才能加载
@@ -271,7 +312,7 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
 
     const loadBook = async () => {
       try {
-        console.log('开始加载EPUB, 文件ID:', fileId, '模式:', flowMode);
+        console.log('开始加载EPUB, 文件ID:', fileId, '模式:', flowMode, 'initialCfi:', initialCfi);
 
         // 从数据库加载该文件的标注
         const fileUrl = `file-${fileId}`;
@@ -280,7 +321,9 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
           if (isMounted && savedAnnotations.length > 0) {
             annotationsRef.current = savedAnnotations;
             setAnnotations(savedAnnotations);
-            console.log('Loaded annotations from database:', savedAnnotations.length);
+            console.log('Loaded annotations from database:', savedAnnotations.length, savedAnnotations);
+          } else {
+            console.log('No annotations found for file:', fileUrl);
           }
         } catch (dbError) {
           console.error('Failed to load annotations from database:', dbError);
@@ -328,22 +371,48 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
         console.log('Rendition已创建, 模式:', flowMode);
         renditionRef.current = rendition;
 
-        // 尝试恢复上次阅读位置
+        // 优先使用 initialCfi（如果存在），否则恢复上次阅读位置
         let startLocation = null;
-        try {
-          const savedProgress = await annotationDB.getReadingProgress(fileUrl);
-          if (savedProgress && savedProgress.cfiPosition) {
-            startLocation = savedProgress.cfiPosition;
-            console.log('Restoring reading position:', startLocation);
+        const currentInitialCfi = initialCfiRef.current;
+        if (currentInitialCfi) {
+          // 从 CFI range 中提取基础 CFI
+          let cfiBase = currentInitialCfi;
+          if (currentInitialCfi.includes(',')) {
+            const match = currentInitialCfi.match(/epubcfi\(([^)]+)\)/);
+            if (match) {
+              const parts = match[1].split(',');
+              cfiBase = `epubcfi(${parts[0]})`;
+            }
           }
-        } catch (dbError) {
-          console.error('Failed to load reading progress:', dbError);
+          startLocation = cfiBase;
+          console.log('Jumping to annotation position:', {
+            original: currentInitialCfi,
+            base: cfiBase
+          });
+        } else {
+          // 恢复上次阅读位置
+          try {
+            const savedProgress = await annotationDB.getReadingProgress(fileUrl);
+            if (savedProgress && savedProgress.cfiPosition) {
+              startLocation = savedProgress.cfiPosition;
+              console.log('Restoring reading position:', startLocation);
+            }
+          } catch (dbError) {
+            console.error('Failed to load reading progress:', dbError);
+          }
         }
 
         // 显示书籍(从保存的位置或第一页开始)
         try {
           await rendition.display(startLocation);
           console.log('渲染完成');
+
+          // 延迟清除 initialCfi,确保 StrictMode 第二次执行时仍能获取到它
+          if (currentInitialCfi && onCfiChange) {
+            setTimeout(() => {
+              onCfiChange();
+            }, 100);
+          }
         } catch (displayError) {
           // 如果恢复位置失败,尝试从头开始
           console.warn('Failed to restore position, starting from beginning:', displayError);
@@ -356,9 +425,9 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
         // 监听页面渲染事件，恢复标注
         rendition.on('rendered', () => {
           console.log('Page rendered, restoring annotations...');
-          // 恢复所有标注
+          // 恢复所有标注，使用 ref 获取最新的渲染函数
           annotationsRef.current.forEach(annotation => {
-            renderCustomAnnotation(annotation);
+            renderCustomAnnotationRef.current(annotation);
           });
         });
 
@@ -435,7 +504,59 @@ const EpubReader = ({ fileData, fileId, onAnnotationsChange }) => {
         bookRef.current = null;
       }
     };
-  }, [fileData, fileId, flowMode, handleTextSelection, handleAnnotationClick, renderCustomAnnotation]);
+  }, [fileData, fileId, flowMode]);
+
+  // 单独处理 initialCfi 变化，用于在同一文件内跳转到标注位置
+  // （当文件已经打开，只是 CFI 变化时使用）
+  useEffect(() => {
+    // 只有当 rendition 已存在且 initialCfi 变化时才执行
+    // 如果 rendition 不存在，说明是新文件加载，主 useEffect 会处理
+    if (!initialCfi || !renditionRef.current) {
+      return
+    }
+
+    console.log('Navigating within same file to CFI:', initialCfi);
+
+    // 从 CFI range 中提取基础 CFI
+    let cfiBase = initialCfi;
+    if (initialCfi.includes(',')) {
+      const match = initialCfi.match(/epubcfi\(([^)]+)\)/);
+      if (match) {
+        const parts = match[1].split(',');
+        cfiBase = `epubcfi(${parts[0]})`;
+      }
+    }
+
+    // 导航到标注位置
+    renditionRef.current.display(cfiBase).then(() => {
+      console.log('Successfully navigated to annotation within same file');
+
+      // 如果是滚动模式，额外滚动到精确位置
+      if (flowMode === 'scrolled') {
+        setTimeout(() => {
+          try {
+            const range = renditionRef.current.getRange(initialCfi);
+            if (range) {
+              const element = range.startContainer.parentElement;
+              element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          } catch (scrollError) {
+            console.warn('Could not scroll to annotation:', scrollError);
+          }
+        }, 500);
+      }
+
+      // 导航完成后清除 initialCfi
+      if (onCfiChange) {
+        onCfiChange();
+      }
+    }).catch((error) => {
+      console.error('Failed to navigate to annotation:', error);
+      if (onCfiChange) {
+        onCfiChange();
+      }
+    });
+  }, [initialCfi, flowMode, onCfiChange]);
 
   const nextPage = () => {
     renditionRef.current?.next();
