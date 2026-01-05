@@ -4,6 +4,7 @@ import EpubReader from './components/EpubReader'
 import LibraryView from './components/LibraryView'
 import AnnotationsView from './components/AnnotationsView'
 import LoadingDialog from './components/LoadingDialog'
+import SettingsDialog from './components/SettingsDialog'
 import annotationDB from './utils/annotationDB'
 import './App.css'
 
@@ -19,6 +20,26 @@ function App() {
   const [isLoading, setIsLoading] = useState(false) // 全局加载状态
   const [loadingMessage, setLoadingMessage] = useState('') // 加载提示信息
   const [initialCfi, setInitialCfi] = useState(null) // 初始CFI位置，用于跳转到标注位置
+  const [showSettings, setShowSettings] = useState(false) // 是否显示设置对话框
+  const [settings, setSettings] = useState(() => {
+    // 从 localStorage 加载设置
+    try {
+      const saved = localStorage.getItem('appSettings');
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+    }
+    // 默认设置
+    return {
+      defaultFlowMode: 'scrolled',
+      defaultImportFolder: '/',
+      defaultImportFolderHandle: null,
+      libraryName: '我的图书馆',
+      libraryIcon: null
+    };
+  })
 
   // 初始化数据库并加载所有数据
   useEffect(() => {
@@ -396,6 +417,21 @@ function App() {
     setInitialCfi(null)
   }, [])
 
+  // 保存设置
+  const handleSaveSettings = useCallback((newSettings) => {
+    // 过滤掉不能序列化的属性（如 FileSystemDirectoryHandle）
+    const settingsToSave = {
+      defaultFlowMode: newSettings.defaultFlowMode,
+      defaultImportFolder: newSettings.defaultImportFolder,
+      libraryName: newSettings.libraryName,
+      libraryIcon: newSettings.libraryIcon
+    };
+
+    setSettings(newSettings);
+    localStorage.setItem('appSettings', JSON.stringify(settingsToSave));
+    setShowSettings(false);
+  }, [])
+
   return (
     <div className="app">
       {/* 全局加载对话框 */}
@@ -437,6 +473,8 @@ function App() {
           currentFolderId={currentFolderId}
           annotations={annotations}
           activeSection={activeSection}
+          libraryName={settings.libraryName}
+          libraryIcon={settings.libraryIcon}
           onFileSelect={handleFileSelect}
           onCreateFolder={handleCreateFolder}
           onRenameItem={handleRenameItem}
@@ -445,6 +483,7 @@ function App() {
           onMoveItem={handleMoveItem}
           onClearFileSelection={handleClearFileSelection}
           onActiveSectionChange={handleActiveSectionChange}
+          onSettingsClick={() => setShowSettings(true)}
         />
 
         {/* 主内容区域 */}
@@ -467,12 +506,23 @@ function App() {
               fileData={currentFile.fileData}
               fileId={currentFile.id}
               initialCfi={initialCfi}
+              defaultFlowMode={settings.defaultFlowMode}
               onAnnotationsChange={handleAnnotationsChange}
               onCfiChange={handleCfiChange}
             />
           ) : null}
         </main>
       </div>
+
+      {/* 设置对话框 */}
+      {showSettings && (
+        <SettingsDialog
+          settings={settings}
+          items={items}
+          onSave={handleSaveSettings}
+          onCancel={() => setShowSettings(false)}
+        />
+      )}
     </div>
   )
 }

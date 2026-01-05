@@ -10,7 +10,7 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiChange }) => {
+const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled', onAnnotationsChange, onCfiChange }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
   const bookRef = useRef(null);
@@ -27,7 +27,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [flowMode, setFlowMode] = useState(() => {
-    return localStorage.getItem('epubFlowMode') || 'paginated';
+    return localStorage.getItem('epubFlowMode') || defaultFlowMode;
   }); // 'paginated' 或 'scrolled'
   const [annotations, setAnnotations] = useState([]); // 存储所有标注（用于UI显示）
   const [showToolbar, setShowToolbar] = useState(false);
@@ -1131,6 +1131,13 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
       )}
       <div className="epub-viewer" ref={viewerRef}></div>
 
+      {/* 滚动模式下的浮动菜单按钮 */}
+      {flowMode === 'scrolled' && (
+        <div className="floating-mode-toggle">
+          ···
+        </div>
+      )}
+
       {/* 标注工具栏 */}
       {showToolbar && (
         <div
@@ -1276,41 +1283,34 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
         </div>
       )}
 
-      <div className="epub-controls">
-        <div className="control-left">
-          <div
-            className="mode-toggle-btn"
-            onClick={toggleFlowMode}
-            disabled={!renditionRef.current}
-            title={flowMode === 'paginated' ? '切换到滚动模式' : '切换到翻页模式'}
-          >
-            {flowMode === 'paginated' ? '📖 翻页模式' : '📜 滚动模式'}
+      {flowMode === 'paginated' && (
+        <div className="epub-controls">
+          <div className="control-left">
+            <div
+              className="mode-toggle-btn"
+              onClick={toggleFlowMode}
+              disabled={!renditionRef.current}
+              title="切换到滚动模式"
+            >
+              📖 翻页模式
+            </div>
           </div>
-        </div>
 
-        <div className="control-center">
-          {flowMode === 'paginated' && (
-            <>
-              <button onClick={prevPage} disabled={!renditionRef.current}>
-                上一页
-              </button>
-              <span className="page-info">
-                {currentPage} / {totalPages}
-              </span>
-              <button onClick={nextPage} disabled={!renditionRef.current}>
-                下一页
-              </button>
-            </>
-          )}
-          {flowMode === 'scrolled' && (
-            <span className="scroll-hint">
-              使用鼠标滚轮或触摸板滚动阅读
+          <div className="control-center">
+            <button onClick={prevPage} disabled={!renditionRef.current}>
+              上一页
+            </button>
+            <span className="page-info">
+              {currentPage} / {totalPages}
             </span>
-          )}
-        </div>
+            <button onClick={nextPage} disabled={!renditionRef.current}>
+              下一页
+            </button>
+          </div>
 
-        <div className="control-right"></div>
-      </div>
+          <div className="control-right"></div>
+        </div>
+      )}
 
       {/* 注释对话框 */}
       {showNoteDialog && (

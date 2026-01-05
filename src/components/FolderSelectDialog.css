@@ -1,0 +1,229 @@
+/* 文件夹选择对话框遮罩 */
+.folder-select-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10001;
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 对话框内容 */
+.folder-select-content {
+  background: #ffffff;
+  border-radius: 12px;
+  width: 500px;
+  max-width: 90vw;
+  max-height: 600px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: slideUp 0.2s ease;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 头部 */
+.folder-select-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e5e5ea;
+}
+
+.folder-select-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f2225;
+  margin: 0;
+}
+
+.folder-select-close {
+  background: none;
+  border: none;
+  color: #86868b;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.folder-select-close:hover {
+  background-color: #f5f5f7;
+  color: #1f2225;
+}
+
+/* 当前路径 */
+.folder-select-path {
+  padding: 12px 20px;
+  font-size: 13px;
+  color: #86868b;
+  background-color: #f5f5f7;
+  border-bottom: 1px solid #e5e5ea;
+}
+
+.selected-path {
+  color: #1f2225;
+  font-weight: 500;
+}
+
+/* 文件夹列表 */
+.folder-select-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.folder-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 14px;
+  color: #1f2225;
+}
+
+.folder-item:hover {
+  background-color: #f5f5f7;
+}
+
+.folder-item.selected {
+  background-color: rgba(0, 122, 255, 0.08);
+  color: #007aff;
+}
+
+.folder-item svg {
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.folder-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-item.root {
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+/* 文件夹展开/折叠按钮 */
+.folder-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 4px;
+  color: #86868b;
+  transition: all 0.2s ease;
+}
+
+.folder-toggle:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+  color: #1f2225;
+}
+
+.folder-toggle-placeholder {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* 底部按钮 */
+.folder-select-footer {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding: 12px 20px;
+  border-top: 1px solid #e5e5ea;
+}
+
+.folder-select-button {
+  padding: 8px 20px;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.folder-select-button.cancel {
+  background-color: #f5f5f7;
+  color: #1d1d1f;
+}
+
+.folder-select-button.cancel:hover {
+  background-color: #e5e5ea;
+}
+
+.folder-select-button.confirm {
+  background-color: #007aff;
+  color: #ffffff;
+}
+
+.folder-select-button.confirm:hover {
+  background-color: #0051d5;
+}
+
+/* 滚动条 */
+.folder-select-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.folder-select-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.folder-select-body::-webkit-scrollbar-thumb {
+  background: #d1d1d6;
+  border-radius: 4px;
+}
+
+.folder-select-body::-webkit-scrollbar-thumb:hover {
+  background: #b0b0b0;
+}
+
+/* 响应式 */
+@media (max-width: 600px) {
+  .folder-select-content {
+    width: 95vw;
+    max-height: 80vh;
+  }
+}

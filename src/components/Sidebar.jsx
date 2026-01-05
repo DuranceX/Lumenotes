@@ -10,6 +10,8 @@ const Sidebar = ({
   currentFolderId,
   annotations = [],
   activeSection: externalActiveSection,
+  libraryName = '我的书库',
+  libraryIcon,
   onFileSelect,
   onCreateFolder,
   onRenameItem,
@@ -17,7 +19,8 @@ const Sidebar = ({
   onFolderSelect,
   onMoveItem,
   onClearFileSelection,
-  onActiveSectionChange
+  onActiveSectionChange,
+  onSettingsClick
 }) => {
   // 使用外部传入的 activeSection，如果没有则使用内部状态
   const activeSection = externalActiveSection !== undefined ? externalActiveSection : 'all';
@@ -365,9 +368,13 @@ const Sidebar = ({
       <div className="sidebar-space-header">
             <button className="space-button">
               <div className="space-avatar">
-                <span>📚</span>
+                {libraryIcon ? (
+                  <img src={libraryIcon} alt="库图标" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  <span>📚</span>
+                )}
               </div>
-              <div className="space-name">我的书库</div>
+              <div className="space-name">{libraryName}</div>
             </button>
           </div>
 
@@ -497,7 +504,11 @@ const Sidebar = ({
 
           {/* 底部设置按钮 */}
           <div className="sidebar-footer">
-            <div className="btn-base settings-btn" title="设置">
+            <div
+              className="btn-base settings-btn"
+              title="设置"
+              onClick={onSettingsClick}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>

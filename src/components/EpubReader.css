@@ -193,6 +193,42 @@
   font-weight: 500;
 }
 
+/* 浮动菜单按钮（滚动模式下显示） */
+.floating-mode-toggle {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid #e5e5ea;
+  border-radius: 50%;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 100;
+  font-size: 18px;
+  font-weight: 600;
+  color: #86868b;
+  letter-spacing: -1px;
+}
+
+.floating-mode-toggle:hover {
+  background: rgba(255, 255, 255, 1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  transform: translateY(-2px);
+  color: #1d1d1f;
+}
+
+.floating-mode-toggle:active {
+  transform: translateY(0);
+}
+
 /* 标注工具栏 */
 .annotation-toolbar {
   display: flex;
