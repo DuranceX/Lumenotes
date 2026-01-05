@@ -670,6 +670,22 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
     };
   }, [showToolbar]);
 
+  // 监听方向键翻页（仅在翻页模式下）
+  useEffect(() => {
+    if (flowMode !== 'paginated') return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        prevPage();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        nextPage();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [flowMode, prevPage, nextPage]);
+
   if (!fileData || !fileId) {
     return (
       <div className="epub-placeholder">
