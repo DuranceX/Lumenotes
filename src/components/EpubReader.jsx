@@ -227,9 +227,134 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
           }
         }
 
-        // 如果有注释内容，添加 hover 提示
+        // 如果有注释内容，添加自定义 tooltip
         if (annotation.note) {
-          marker.setAttribute('title', annotation.note);
+          marker.setAttribute('data-note', annotation.note);
+          marker.classList.add('has-note-tooltip');
+
+          // 确保 tooltip 样式已注入到当前 iframe
+          const ensureTooltipStyles = () => {
+            const doc = contents.document;
+            if (!doc.getElementById('custom-tooltip-styles')) {
+              const style = doc.createElement('style');
+              style.id = 'custom-tooltip-styles';
+              style.textContent = `
+                .custom-note-tooltip {
+                  position: fixed;
+                  z-index: 10001;
+                  background: rgba(255, 255, 255, 0.98);
+                  backdrop-filter: blur(10px);
+                  -webkit-backdrop-filter: blur(10px);
+                  color: #1f2225;
+                  padding: 8px 12px;
+                  border-radius: 6px;
+                  border: 1px solid #d1d1d6;
+                  font-size: 13px;
+                  line-height: 1.5;
+                  max-width: 300px;
+                  word-break: break-word;
+                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                  pointer-events: none;
+                  animation: tooltipFadeIn 0.15s ease-out;
+                }
+
+                @keyframes tooltipFadeIn {
+                  from {
+                    opacity: 0;
+                    transform: translateY(5px);
+                  }
+                  to {
+                    opacity: 1;
+                    transform: translateY(0);
+                  }
+                }
+
+                .custom-note-tooltip.below::after {
+                  content: '';
+                  position: absolute;
+                  top: -7px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  width: 0;
+                  height: 0;
+                  border-left: 7px solid transparent;
+                  border-right: 7px solid transparent;
+                  border-bottom: 7px solid rgba(255, 255, 255, 0.98);
+                  filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.1));
+                }
+
+                .custom-note-tooltip:not(.below)::after {
+                  content: '';
+                  position: absolute;
+                  bottom: -7px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  width: 0;
+                  height: 0;
+                  border-left: 7px solid transparent;
+                  border-right: 7px solid transparent;
+                  border-top: 7px solid rgba(255, 255, 255, 0.98);
+                  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
+                }
+              `;
+              doc.head.appendChild(style);
+            }
+          };
+
+          // 创建 tooltip 元素
+          const createTooltip = () => {
+            const tooltip = contents.document.createElement('div');
+            tooltip.className = 'custom-note-tooltip';
+            tooltip.textContent = annotation.note;
+            return tooltip;
+          };
+
+          let tooltipElement = null;
+          let showTimeout = null;
+
+          marker.addEventListener('mouseenter', () => {
+            // 确保样式已注入
+            ensureTooltipStyles();
+
+            // 快速显示（200ms 延迟）
+            showTimeout = setTimeout(() => {
+              tooltipElement = createTooltip();
+              contents.document.body.appendChild(tooltipElement);
+
+              const markerRect = marker.getBoundingClientRect();
+              const tooltipRect = tooltipElement.getBoundingClientRect();
+
+              // 计算位置（标注上方居中）
+              let left = markerRect.left + markerRect.width / 2 - tooltipRect.width / 2;
+              let top = markerRect.top - tooltipRect.height - 10;
+
+              // 确保不超出视口
+              const padding = 10;
+              if (left < padding) left = padding;
+              if (left + tooltipRect.width > window.innerWidth - padding) {
+                left = window.innerWidth - tooltipRect.width - padding;
+              }
+              if (top < padding) {
+                // 如果上方空间不够，显示在下方
+                top = markerRect.bottom + 10;
+                tooltipElement.classList.add('below');
+              }
+
+              tooltipElement.style.left = `${left}px`;
+              tooltipElement.style.top = `${top}px`;
+            }, 200);
+          });
+
+          marker.addEventListener('mouseleave', () => {
+            if (showTimeout) {
+              clearTimeout(showTimeout);
+              showTimeout = null;
+            }
+            if (tooltipElement && tooltipElement.parentNode) {
+              tooltipElement.parentNode.removeChild(tooltipElement);
+              tooltipElement = null;
+            }
+          });
         }
 
         marker.style.cursor = 'pointer';
@@ -605,6 +730,77 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
         // 监听页面渲染事件，恢复标注
         rendition.on('rendered', () => {
           console.log('Page rendered, restoring annotations...');
+
+          // 注入自定义 tooltip 样式到 iframe
+          const contents = rendition.getContents()[0];
+          if (contents && contents.document) {
+            const existingStyle = contents.document.getElementById('custom-tooltip-styles');
+            if (!existingStyle) {
+              const style = contents.document.createElement('style');
+              style.id = 'custom-tooltip-styles';
+              style.textContent = `
+                .custom-note-tooltip {
+                  position: fixed;
+                  z-index: 10001;
+                  background: rgba(255, 255, 255, 0.98);
+                  backdrop-filter: blur(10px);
+                  -webkit-backdrop-filter: blur(10px);
+                  color: #1f2225;
+                  padding: 8px 12px;
+                  border-radius: 6px;
+                  border: 1px solid #d1d1d6;
+                  font-size: 13px;
+                  line-height: 1.5;
+                  max-width: 300px;
+                  word-break: break-word;
+                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                  pointer-events: none;
+                  animation: tooltipFadeIn 0.15s ease-out;
+                }
+
+                @keyframes tooltipFadeIn {
+                  from {
+                    opacity: 0;
+                    transform: translateY(5px);
+                  }
+                  to {
+                    opacity: 1;
+                    transform: translateY(0);
+                  }
+                }
+
+                .custom-note-tooltip.below::after {
+                  content: '';
+                  position: absolute;
+                  top: -7px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  width: 0;
+                  height: 0;
+                  border-left: 7px solid transparent;
+                  border-right: 7px solid transparent;
+                  border-bottom: 7px solid rgba(255, 255, 255, 0.98);
+                  filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.1));
+                }
+
+                .custom-note-tooltip:not(.below)::after {
+                  content: '';
+                  position: absolute;
+                  bottom: -7px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  width: 0;
+                  height: 0;
+                  border-left: 7px solid transparent;
+                  border-right: 7px solid transparent;
+                  border-top: 7px solid rgba(255, 255, 255, 0.98);
+                  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
+                }
+              `;
+              contents.document.head.appendChild(style);
+            }
+          }
+
           // 恢复所有标注，使用 ref 获取最新的渲染函数
           annotationsRef.current.forEach(annotation => {
             renderCustomAnnotationRef.current(annotation);
