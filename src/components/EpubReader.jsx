@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import ePub from 'epubjs';
 import JSZip from 'jszip';
 import annotationDB from '../utils/annotationDB';
+import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../utils/colors';
 import NoteDialog from './NoteDialog';
 import './EpubReader.css';
 
@@ -10,12 +11,17 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled', onAnnotationsChange, onCfiChange }) => {
+const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled', settings = {}, onAnnotationsChange, onCfiChange }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
   const bookRef = useRef(null);
   const annotationsRef = useRef([]); // 使用 ref 避免重新加载
   const initialCfiRef = useRef(initialCfi); // 使用 ref 存储 initialCfi,避免依赖链
+
+  // 从设置中获取颜色配置，如果没有则使用默认值
+  const highlightColors = settings.highlightColors || HIGHLIGHT_COLORS;
+  const underlineColor = settings.underlineColor || UNDERLINE_COLOR;
+  const noteColor = settings.noteColor || NOTE_COLOR;
 
   // 更新 initialCfiRef 当 initialCfi prop 变化时
   useEffect(() => {
@@ -220,7 +226,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
           // 如果高亮有注释，添加虚线下划线
           if (annotation.note) {
             marker.style.textDecoration = 'underline';
-            marker.style.textDecorationColor = '#666666';
+            marker.style.textDecorationColor = noteColor;
             marker.style.textDecorationThickness = '2px';
             marker.style.textDecorationStyle = 'dashed';
             marker.style.textUnderlineOffset = '2px';
@@ -370,7 +376,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
         console.warn(`Failed to render annotation ${annotation.id}:`, err.message, 'CFI:', annotation.cfiRange);
       }
     });
-  }, []);
+  }, [noteColor]);
 
   // 使用 ref 保存 renderCustomAnnotation 避免依赖
   const renderCustomAnnotationRef = useRef(renderCustomAnnotation);
@@ -439,7 +445,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
     const annotation = {
       id: Date.now(),
       type: 'note',
-      color: '#666666',
+      color: noteColor,
       text: selectedText.text,
       note: noteText,
       cfiRange: selectedText.cfiRange,
@@ -464,7 +470,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
     setShowNoteDialog(false);
     setShowToolbar(false);
     setSelectedText(null);
-  }, [selectedText, fileId]);
+  }, [selectedText, fileId, noteColor]);
 
   // 为已有标注添加注释
   const addNoteToAnnotation = useCallback((noteText) => {
@@ -1220,46 +1226,22 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
           ) : (
             // 否则显示添加标注的按钮
             <>
-              <div
-                className="toolbar-btn highlight-yellow"
-                onClick={() => addAnnotation('highlight', '#FFD54F')}
-                title="黄色高亮"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#FFD54F" opacity="0.6"/>
-                </svg>
-              </div>
-              <div
-                className="toolbar-btn highlight-green"
-                onClick={() => addAnnotation('highlight', '#81C784')}
-                title="绿色高亮"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#81C784" opacity="0.6"/>
-                </svg>
-              </div>
-              <div
-                className="toolbar-btn highlight-blue"
-                onClick={() => addAnnotation('highlight', '#64B5F6')}
-                title="蓝色高亮"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#64B5F6" opacity="0.6"/>
-                </svg>
-              </div>
-              <div
-                className="toolbar-btn highlight-red"
-                onClick={() => addAnnotation('highlight', '#E57373')}
-                title="红色高亮"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <rect x="4" y="4" width="16" height="16" rx="2" fill="#E57373" opacity="0.6"/>
-                </svg>
-              </div>
+              {highlightColors.map((highlightColor) => (
+                <div
+                  key={highlightColor.id}
+                  className={`toolbar-btn highlight-${highlightColor.id}`}
+                  onClick={() => addAnnotation('highlight', highlightColor.color)}
+                  title={highlightColor.label}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="4" width="16" height="16" rx="2" fill={highlightColor.color} opacity="0.6"/>
+                  </svg>
+                </div>
+              ))}
               <div className="toolbar-divider"></div>
               <div
                 className="toolbar-btn underline-btn"
-                onClick={() => addAnnotation('underline', '#007AFF')}
+                onClick={() => addAnnotation('underline', underlineColor)}
                 title="下划线"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none">

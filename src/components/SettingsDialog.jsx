@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import FolderSelectDialog from './FolderSelectDialog';
+import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../utils/colors';
 import './SettingsDialog.css';
 
 const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
   const [localSettings, setLocalSettings] = useState(settings);
   const [activeMenu, setActiveMenu] = useState('basic');
   const [showFolderSelect, setShowFolderSelect] = useState(false);
+  const newColorIndexRef = useRef(null);
 
   const handleChange = (key, value) => {
     setLocalSettings(prev => ({
@@ -37,6 +39,39 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
 
   const handleSelectDefaultFolder = () => {
     setShowFolderSelect(true);
+  };
+
+  const handleEditHighlightColor = (index, newColor) => {
+    const currentColors = localSettings.highlightColors || HIGHLIGHT_COLORS;
+    const updatedColors = [...currentColors];
+    updatedColors[index] = {
+      ...updatedColors[index],
+      color: newColor,
+      label: `自定义颜色 ${newColor}`
+    };
+    handleChange('highlightColors', updatedColors);
+  };
+
+  const handleAddHighlightColorClick = () => {
+    // 点击时立即添加一个新颜色
+    const currentColors = localSettings.highlightColors || HIGHLIGHT_COLORS;
+    const newColorObj = {
+      id: `custom-${Date.now()}`,
+      color: '#FFFFFF',
+      label: '自定义颜色 #FFFFFF'
+    };
+    const newColors = [...currentColors, newColorObj];
+    handleChange('highlightColors', newColors);
+    // 记录新添加颜色的索引，然后触发颜色选择器
+    newColorIndexRef.current = newColors.length - 1;
+
+    // 等待状态更新后，触发新添加颜色的颜色选择器
+    setTimeout(() => {
+      const colorInputs = document.querySelectorAll('.color-circle-picker');
+      if (colorInputs[newColorIndexRef.current]) {
+        colorInputs[newColorIndexRef.current].click();
+      }
+    }, 50);
   };
 
   const handleFolderSelect = (folder) => {
@@ -74,6 +109,15 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
           <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
         </svg>
       )
+    },
+    {
+      id: 'appearance',
+      label: '外观',
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      )
     }
   ];
 
@@ -108,8 +152,6 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
           <div className="settings-panel">
             {activeMenu === 'basic' && (
               <div className="settings-section">
-                <h3 className="settings-section-title">基本设置</h3>
-
                 {/* 默认阅读模式 */}
                 <div className="settings-item">
                   <label className="settings-label">
@@ -190,6 +232,108 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
                         移除
                       </button>
                     )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeMenu === 'appearance' && (
+              <div className="settings-section">
+                {/* 颜色模式 */}
+                <div className="settings-item">
+                  <label className="settings-label">
+                    <span className="settings-label-text">颜色模式</span>
+                    <span className="settings-label-hint">选择应用的主题颜色模式</span>
+                  </label>
+                  <select
+                    className="settings-select"
+                    value={localSettings.colorMode || 'auto'}
+                    onChange={(e) => handleChange('colorMode', e.target.value)}
+                  >
+                    <option value="light">浅色</option>
+                    <option value="dark">深色</option>
+                    <option value="auto">自动</option>
+                  </select>
+                </div>
+
+                {/* 高亮颜色 */}
+                <div className="settings-item settings-item-column">
+                  <label className="settings-label">
+                    <span className="settings-label-text">高亮颜色</span>
+                    <span className="settings-label-hint">自定义高亮标注的颜色选项</span>
+                  </label>
+                  <div className="color-palette">
+                    {(localSettings.highlightColors || HIGHLIGHT_COLORS).map((color, index) => (
+                      <div key={index} className="color-circle-wrapper">
+                        <div
+                          className="color-circle-display"
+                          style={{ backgroundColor: color.color }}
+                          title={color.label}
+                        />
+                        <input
+                          type="color"
+                          className="color-circle-picker"
+                          value={color.color}
+                          onChange={(e) => handleEditHighlightColor(index, e.target.value)}
+                        />
+                      </div>
+                    ))}
+                    <div className="color-circle-wrapper" onClick={handleAddHighlightColorClick}>
+                      <div
+                        className="color-circle-display add-color-btn"
+                        title="添加颜色"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                          <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 下划线颜色 */}
+                <div className="settings-item">
+                  <label className="settings-label">
+                    <span className="settings-label-text">下划线颜色</span>
+                    <span className="settings-label-hint">下划线标注的颜色</span>
+                  </label>
+                  <div className="color-input-group">
+                    <input
+                      type="text"
+                      className="settings-input color-text-input"
+                      value={localSettings.underlineColor || UNDERLINE_COLOR}
+                      onChange={(e) => handleChange('underlineColor', e.target.value)}
+                      placeholder="#007AFF"
+                    />
+                    <input
+                      type="color"
+                      className="color-picker"
+                      value={localSettings.underlineColor || UNDERLINE_COLOR}
+                      onChange={(e) => handleChange('underlineColor', e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* 注释颜色 */}
+                <div className="settings-item">
+                  <label className="settings-label">
+                    <span className="settings-label-text">注释颜色</span>
+                    <span className="settings-label-hint">纯注释标注的颜色</span>
+                  </label>
+                  <div className="color-input-group">
+                    <input
+                      type="text"
+                      className="settings-input color-text-input"
+                      value={localSettings.noteColor || NOTE_COLOR}
+                      onChange={(e) => handleChange('noteColor', e.target.value)}
+                      placeholder="#666666"
+                    />
+                    <input
+                      type="color"
+                      className="color-picker"
+                      value={localSettings.noteColor || NOTE_COLOR}
+                      onChange={(e) => handleChange('noteColor', e.target.value)}
+                    />
                   </div>
                 </div>
               </div>

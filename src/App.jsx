@@ -507,6 +507,7 @@ function App() {
               fileId={currentFile.id}
               initialCfi={initialCfi}
               defaultFlowMode={settings.defaultFlowMode}
+              settings={settings}
               onAnnotationsChange={handleAnnotationsChange}
               onCfiChange={handleCfiChange}
             />
