@@ -363,9 +363,9 @@
 }
 
 .sidebar.collapsed .sidebar-footer {
-  opacity: 0;
-  transform: translateX(-280px);
-  pointer-events: none;
+  /* opacity: 0; */
+  transform: translateX(-228px);
+  /* pointer-events: none; */
 }
 
 .settings-btn {
