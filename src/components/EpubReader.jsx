@@ -645,6 +645,31 @@ const EpubReader = ({ fileData, fileId, initialCfi, onAnnotationsChange, onCfiCh
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showToolbar]);
 
+  // 滚动时隐藏工具栏
+  useEffect(() => {
+    if (!showToolbar) return;
+
+    const handleScroll = () => {
+      setShowToolbar(false);
+    };
+
+    // 监听 viewer 容器的滚动
+    const viewer = viewerRef.current;
+    if (viewer) {
+      viewer.addEventListener('scroll', handleScroll);
+    }
+
+    // 也监听 window 滚动
+    window.addEventListener('scroll', handleScroll, true);
+
+    return () => {
+      if (viewer) {
+        viewer.removeEventListener('scroll', handleScroll);
+      }
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [showToolbar]);
+
   if (!fileData || !fileId) {
     return (
       <div className="epub-placeholder">
