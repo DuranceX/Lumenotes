@@ -1,7 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
+import ContextMenu from './ContextMenu';
+import ConfirmDialog from './ConfirmDialog';
 import './AnnotationsView.css';
 
-const AnnotationsView = ({ annotations, items, onAnnotationClick }) => {
+const AnnotationsView = ({ annotations, items, onAnnotationClick, onDeleteAnnotation }) => {
   // 从 localStorage 读取保存的状态
   const [filterType, setFilterType] = useState(() => {
     return localStorage.getItem('annotationsFilterType') || 'all';
@@ -9,6 +11,8 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick }) => {
   const [sortBy, setSortBy] = useState(() => {
     return localStorage.getItem('annotationsSortBy') || 'newest';
   });
+  const [contextMenu, setContextMenu] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
 
   // 保存状态到 localStorage
   useEffect(() => {
@@ -48,7 +52,11 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick }) => {
       result.sort((a, b) => {
         const fileA = fileNameMap[a.fileUrl] || '';
         const fileB = fileNameMap[b.fileUrl] || '';
-        return fileA.localeCompare(fileB);
+        // 先按文件名排序
+        const fileCompare = fileA.localeCompare(fileB);
+        if (fileCompare !== 0) return fileCompare;
+        // 同一文件内按时间倒序（最新的在前）
+        return b.id - a.id;
       });
     }
 
@@ -67,6 +75,36 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick }) => {
     });
     return groups;
   }, [filteredAndSortedAnnotations]);
+
+  // 处理右键菜单
+  const handleContextMenu = (e, annotation) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const menuItems = [
+      {
+        label: '删除',
+        onClick: () => {
+          setConfirmDialog({
+            title: '删除标注',
+            message: `确定要删除这条标注吗?\n\n"${annotation.text}"`,
+            onConfirm: () => {
+              if (onDeleteAnnotation) {
+                onDeleteAnnotation(annotation);
+              }
+              setConfirmDialog(null);
+            }
+          });
+        }
+      }
+    ];
+
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: menuItems
+    });
+  };
 
   return (
     <div className="annotations-view">
@@ -91,8 +129,8 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick }) => {
           <div className="filter-group">
             <label>排序:</label>
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              <option value="newest">最新优先</option>
-              <option value="oldest">最早优先</option>
+              <option value="newest">按时间（倒序）</option>
+              <option value="oldest">按时间（正序）</option>
               <option value="file">按文件分组</option>
             </select>
           </div>
@@ -137,6 +175,7 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick }) => {
                     annotation={annotation}
                     fileName={fileNameMap[annotation.fileUrl]}
                     onClick={onAnnotationClick}
+                    onContextMenu={handleContextMenu}
                   />
                 ))}
               </div>
@@ -151,17 +190,41 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick }) => {
                 annotation={annotation}
                 fileName={fileNameMap[annotation.fileUrl]}
                 onClick={onAnnotationClick}
+                onContextMenu={handleContextMenu}
               />
             ))}
           </div>
         )}
       </div>
+
+      {/* 右键菜单 */}
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={contextMenu.items}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+
+      {/* 删除确认对话框 */}
+      {confirmDialog && (
+        <ConfirmDialog
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          confirmText="删除"
+          cancelText="取消"
+          danger={true}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
     </div>
   );
 };
 
 // 标注卡片组件
-const AnnotationCard = ({ annotation, fileName, onClick }) => {
+const AnnotationCard = ({ annotation, fileName, onClick, onContextMenu }) => {
   const formatDate = (timestamp) => {
     const date = new Date(timestamp);
     return date.toLocaleDateString('zh-CN', {
@@ -177,6 +240,7 @@ const AnnotationCard = ({ annotation, fileName, onClick }) => {
     <div
       className={`annotation-card ${annotation.type}`}
       onClick={() => onClick && onClick(annotation)}
+      onContextMenu={(e) => onContextMenu && onContextMenu(e, annotation)}
     >
       {/* 卡片头部 */}
       <div className="card-header">

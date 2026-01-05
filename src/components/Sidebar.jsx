@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import ContextMenu from './ContextMenu';
+import RenameDialog from './RenameDialog';
+import ConfirmDialog from './ConfirmDialog';
 import './Sidebar.css';
 
 const Sidebar = ({
@@ -9,6 +12,7 @@ const Sidebar = ({
   activeSection: externalActiveSection,
   onFileSelect,
   onCreateFolder,
+  onRenameItem,
   onDeleteItem,
   onFolderSelect,
   onMoveItem,
@@ -19,11 +23,38 @@ const Sidebar = ({
   const activeSection = externalActiveSection !== undefined ? externalActiveSection : 'all';
   const setActiveSection = onActiveSectionChange || (() => {});
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [expandedFolders, setExpandedFolders] = useState(new Set());
+
+  // 从 localStorage 读取展开的文件夹状态
+  const [expandedFolders, setExpandedFolders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('expandedFolders');
+      if (saved) {
+        const folderIds = JSON.parse(saved);
+        return new Set(folderIds);
+      }
+    } catch (error) {
+      console.error('Failed to load expanded folders:', error);
+    }
+    return new Set();
+  });
+
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [draggedItem, setDraggedItem] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
+  const [contextMenu, setContextMenu] = useState(null);
+  const [renameDialog, setRenameDialog] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+
+  // 保存展开的文件夹状态到 localStorage
+  useEffect(() => {
+    try {
+      const folderIds = Array.from(expandedFolders);
+      localStorage.setItem('expandedFolders', JSON.stringify(folderIds));
+    } catch (error) {
+      console.error('Failed to save expanded folders:', error);
+    }
+  }, [expandedFolders]);
 
   // 构建树形结构
   const buildTree = (items, parentId = null) => {
@@ -68,11 +99,6 @@ const Sidebar = ({
   // 统计所有文档的标注总数
   const getTotalAnnotationCount = () => {
     return annotations.length;
-  };
-
-  // 统计所有文档的高亮数量
-  const getHighlightCount = () => {
-    return annotations.filter(a => a.type === 'highlight').length;
   };
 
   // 拖拽处理函数
@@ -188,6 +214,52 @@ const Sidebar = ({
     return false;
   };
 
+  // 处理右键菜单
+  const handleContextMenu = (e, item) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const menuItems = [
+      {
+        label: '重命名',
+        onClick: () => {
+          setRenameDialog(item);
+        }
+      },
+      {
+        type: 'divider'
+      },
+      {
+        label: '删除',
+        onClick: () => {
+          const itemType = item.type === 'folder' ? '文件夹' : '文件';
+          setConfirmDialog({
+            title: `删除${itemType}`,
+            message: `确定要删除 "${item.name}" 吗?${item.type === 'folder' ? ' 文件夹内的所有内容也将被删除。' : ''}`,
+            onConfirm: () => {
+              onDeleteItem(item.id);
+              setConfirmDialog(null);
+            }
+          });
+        }
+      }
+    ];
+
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: menuItems
+    });
+  };
+
+  // 处理重命名确认
+  const handleRenameConfirm = (newName) => {
+    if (renameDialog && onRenameItem) {
+      onRenameItem(renameDialog.id, newName);
+    }
+    setRenameDialog(null);
+  };
+
   // 渲染树形项目
   const renderTreeItem = (item, level = 0) => {
     const isFolder = item.type === 'folder';
@@ -219,12 +291,7 @@ const Sidebar = ({
               onFileSelect(item);
             }
           }}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            if (window.confirm(`确定要删除 "${item.name}" 吗?`)) {
-              onDeleteItem(item.id);
-            }
-          }}
+          onContextMenu={(e) => handleContextMenu(e, item)}
           title={item.name}
         >
           {isFolder && (
@@ -340,21 +407,6 @@ const Sidebar = ({
               </a>
 
               <a
-                href="#highlights"
-                className={`nav-item ${activeSection === 'highlights' ? 'is-active' : ''}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  setActiveSection('highlights');
-                }}
-              >
-                <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-                <span className="nav-label">高亮</span>
-                <span className="nav-count">{getHighlightCount()}</span>
-              </a>
-
-              <a
                 href="#bookmarks"
                 className={`nav-item ${activeSection === 'bookmarks' ? 'is-active' : ''}`}
                 onClick={(e) => {
@@ -452,6 +504,38 @@ const Sidebar = ({
               </svg>
             </div>
           </div>
+
+      {/* 右键菜单 */}
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={contextMenu.items}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+
+      {/* 重命名对话框 */}
+      {renameDialog && (
+        <RenameDialog
+          item={renameDialog}
+          onConfirm={handleRenameConfirm}
+          onCancel={() => setRenameDialog(null)}
+        />
+      )}
+
+      {/* 删除确认对话框 */}
+      {confirmDialog && (
+        <ConfirmDialog
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          confirmText="删除"
+          cancelText="取消"
+          danger={true}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+        />
+      )}
     </div>
   );
 };

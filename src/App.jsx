@@ -236,6 +236,36 @@ function App() {
     }
   }
 
+  // 处理删除单个标注
+  const handleDeleteAnnotation = async (annotation) => {
+    const fileUrl = annotation.fileUrl
+
+    // 从状态中删除该标注
+    setAnnotations(prevAnnotations =>
+      prevAnnotations.filter(a => a.id !== annotation.id)
+    )
+
+    // 从数据库中删除
+    if (dbReady) {
+      try {
+        await annotationDB.deleteAnnotation(annotation.id)
+        console.log('Annotation deleted from database:', annotation.id)
+      } catch (error) {
+        console.error('Failed to delete annotation:', error)
+      }
+    }
+
+    // 如果删除的标注属于当前打开的文件，需要通知 EpubReader 更新
+    if (currentFile && `file-${currentFile.id}` === fileUrl) {
+      // 获取该文件的所有剩余标注
+      const fileAnnotations = annotations.filter(
+        a => a.fileUrl === fileUrl && a.id !== annotation.id
+      )
+      // 通过 handleAnnotationsChange 通知 EpubReader
+      handleAnnotationsChange(fileAnnotations, fileUrl)
+    }
+  }
+
   const handleCreateFolder = async (folderName, parentId = null) => {
     const newFolder = {
       id: Date.now(),
@@ -279,6 +309,36 @@ function App() {
       } catch (error) {
         console.error('Failed to move item in database:', error)
       }
+    }
+  }
+
+  const handleRenameItem = async (itemId, newName) => {
+    // 更新状态
+    setItems(prevItems =>
+      prevItems.map(item =>
+        item.id === itemId
+          ? { ...item, name: newName }
+          : item
+      )
+    )
+
+    // 更新数据库
+    if (dbReady) {
+      try {
+        const item = items.find(i => i.id === itemId)
+        if (item) {
+          const updatedItem = { ...item, name: newName }
+          await annotationDB.saveLibraryItem(updatedItem)
+          console.log('Item renamed in database:', newName)
+        }
+      } catch (error) {
+        console.error('Failed to rename item in database:', error)
+      }
+    }
+
+    // 如果重命名的是当前打开的文件,更新 currentFile
+    if (currentFile?.id === itemId) {
+      setCurrentFile(prev => ({ ...prev, name: newName }))
     }
   }
 
@@ -379,6 +439,7 @@ function App() {
           activeSection={activeSection}
           onFileSelect={handleFileSelect}
           onCreateFolder={handleCreateFolder}
+          onRenameItem={handleRenameItem}
           onDeleteItem={handleDeleteItem}
           onFolderSelect={setCurrentFolderId}
           onMoveItem={handleMoveItem}
@@ -398,6 +459,7 @@ function App() {
               annotations={annotations}
               items={items}
               onAnnotationClick={handleAnnotationClick}
+              onDeleteAnnotation={handleDeleteAnnotation}
             />
           ) : currentFile ? (
             <EpubReader
