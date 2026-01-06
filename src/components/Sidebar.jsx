@@ -9,6 +9,7 @@ const Sidebar = ({
   currentFile,
   currentFolderId,
   annotations = [],
+  bookmarks = [],
   activeSection: externalActiveSection,
   libraryName = '我的书库',
   libraryIcon,
@@ -532,14 +533,13 @@ const Sidebar = ({
                 onClick={(e) => {
                   e.preventDefault();
                   setActiveSection('bookmarks');
-                  if (onClearFileSelection) onClearFileSelection();
                 }}
               >
                 <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
                 <span className="nav-label">书签</span>
-                <span className="nav-count">0</span>
+                <span className="nav-count">{bookmarks.length}</span>
               </a>
             </div>
 

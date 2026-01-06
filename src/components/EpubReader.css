@@ -193,11 +193,16 @@
   font-weight: 500;
 }
 
+/* 浮动菜单容器 */
+.floating-menu-container {
+  position: fixed;
+  bottom: 42px;
+  right: 14px;
+  z-index: 100;
+}
+
 /* 浮动菜单按钮 */
 .floating-button {
-  position: fixed;
-  bottom: 36px;
-  right: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -211,14 +216,13 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   cursor: pointer;
   transition: all 0.2s ease;
-  z-index: 100;
   font-size: 18px;
   font-weight: 600;
   color: #86868b;
   letter-spacing: -1px;
 }
 
-.floating-button {
+.floating-button:hover {
   background: rgba(255, 255, 255, 1);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   transform: translateY(-2px);
@@ -227,6 +231,60 @@
 
 .floating-button:active {
   transform: translateY(0);
+}
+
+/* 浮动菜单 */
+.floating-menu {
+  position: absolute;
+  bottom: 60px;
+  right: 0;
+  min-width: 160px;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid #e5e5ea;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 8px;
+  animation: floatingMenuFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes floatingMenuFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.floating-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  color: #1d1d1f;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.floating-menu-item:hover {
+  background: rgba(0, 122, 255, 0.08);
+  color: #007aff;
+}
+
+.floating-menu-item:active {
+  background: rgba(0, 122, 255, 0.15);
+}
+
+.floating-menu-item svg {
+  flex-shrink: 0;
+  color: currentColor;
 }
 
 /* 阅读信息栏 */

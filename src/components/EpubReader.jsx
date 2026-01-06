@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import annotationDB from '../utils/annotationDB';
 import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../utils/colors';
 import NoteDialog from './NoteDialog';
+import Toast from './Toast';
 import './EpubReader.css';
 
 // 配置 epubjs 使用 JSZip
@@ -11,7 +12,8 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled', settings = {}, onAnnotationsChange, onCfiChange }) => {
+// TODO: 滚动模式上划时跳到底部
+const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 'scrolled', settings = {}, onAnnotationsChange, onCfiChange, onAddBookmark }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
   const bookRef = useRef(null);
@@ -88,6 +90,55 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
   const [showNoteDialog, setShowNoteDialog] = useState(false); // 是否显示注释对话框
   const [noteDialogMode, setNoteDialogMode] = useState('add'); // 'add' 或 'edit'
   const [editingNote, setEditingNote] = useState(null); // 正在编辑的注释
+  const [showFloatingMenu, setShowFloatingMenu] = useState(false); // 是否显示浮动菜单
+  const [showToast, setShowToast] = useState(false); // 是否显示 Toast 提示
+  const [toastMessage, setToastMessage] = useState(''); // Toast 消息内容
+
+  // 添加书签处理函数
+  const handleAddBookmark = useCallback(() => {
+    if (!renditionRef.current || !onAddBookmark) return;
+
+    const currentLocation = renditionRef.current.currentLocation();
+    if (!currentLocation || !currentLocation.start) return;
+
+    // 获取当前位置的文本作为书签标题
+    const cfi = currentLocation.start.cfi;
+    let titleText = '';
+
+    try {
+      const range = renditionRef.current.getRange(cfi);
+      if (range) {
+        // 获取当前位置附近的文本（最多50个字符）
+        titleText = range.startContainer.textContent?.substring(0, 50).trim() || '';
+        if (titleText.length === 50) {
+          titleText += '...';
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to get text for bookmark:', err);
+      titleText = `书签 - 进度 ${readingProgress}%`;
+    }
+
+    const bookmarkData = {
+      fileUrl: `file-${fileId}`,
+      fileName: fileName,
+      title: titleText || `书签 - 进度 ${readingProgress}%`,
+      cfi: cfi,
+      progress: readingProgress,
+    };
+
+    onAddBookmark(bookmarkData);
+    setShowFloatingMenu(false); // 添加书签后关闭菜单
+
+    // 显示成功提示
+    setToastMessage('书签已添加');
+    setShowToast(true);
+  }, [fileId, fileName, readingProgress, onAddBookmark]);
+
+  // 切换浮动菜单
+  const toggleFloatingMenu = useCallback(() => {
+    setShowFloatingMenu(prev => !prev);
+  }, []);
 
   // 当设置中的默认阅读模式改变时，更新当前阅读模式
   useEffect(() => {
@@ -1181,17 +1232,20 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
     }, 100);
   }, [highlightColors, underlineColor, noteColor, loading]);
 
-  // 点击其他地方隐藏工具栏
+  // 点击其他地方隐藏工具栏和浮动菜单
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (showToolbar && !e.target.closest('.annotation-toolbar')) {
         setShowToolbar(false);
       }
+      if (showFloatingMenu && !e.target.closest('.floating-menu-container')) {
+        setShowFloatingMenu(false);
+      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showToolbar]);
+  }, [showToolbar, showFloatingMenu]);
 
   // 滚动时隐藏工具栏
   useEffect(() => {
@@ -1284,8 +1338,32 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
       <div className="epub-viewer" ref={viewerRef}></div>
 
       {/* 浮动菜单按钮 */}
-      <div className="floating-button">
-        ···
+      <div className="floating-menu-container">
+        <div
+          className="floating-button"
+          onClick={toggleFloatingMenu}
+          title="更多选项"
+        >
+          ···
+        </div>
+
+        {/* 浮动菜单 */}
+        {showFloatingMenu && (
+          <div className="floating-menu">
+            <div className="floating-menu-item" onClick={handleAddBookmark}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>添加书签</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 阅读信息栏 */}
@@ -1431,6 +1509,14 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
             setShowNoteDialog(false);
             setEditingNote(null);
           }}
+        />
+      )}
+
+      {/* Toast 提示 */}
+      {showToast && (
+        <Toast
+          message={toastMessage}
+          onClose={() => setShowToast(false)}
         />
       )}
     </div>

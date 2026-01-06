@@ -1,12 +1,13 @@
 // IndexedDB 工具类，用于存储和管理所有应用数据
 
 const DB_NAME = 'EpubReaderDB';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORES = {
   ANNOTATIONS: 'annotations',
   LIBRARY_ITEMS: 'libraryItems',
   READING_PROGRESS: 'readingProgress',
-  READING_HISTORY: 'readingHistory'
+  READING_HISTORY: 'readingHistory',
+  BOOKMARKS: 'bookmarks'
 };
 
 class AnnotationDB {
@@ -30,9 +31,13 @@ class AnnotationDB {
 
       request.onupgradeneeded = (event) => {
         const db = event.target.result;
+        const oldVersion = event.oldVersion;
+
+        console.log(`Database upgrade: v${oldVersion} -> v${DB_VERSION}`);
 
         // 创建标注存储
         if (!db.objectStoreNames.contains(STORES.ANNOTATIONS)) {
+          console.log('Creating annotations store');
           const annotationsStore = db.createObjectStore(STORES.ANNOTATIONS, { keyPath: 'id' });
           annotationsStore.createIndex('fileUrl', 'fileUrl', { unique: false });
           annotationsStore.createIndex('type', 'type', { unique: false });
@@ -41,6 +46,7 @@ class AnnotationDB {
 
         // 创建资料库项目存储
         if (!db.objectStoreNames.contains(STORES.LIBRARY_ITEMS)) {
+          console.log('Creating library items store');
           const libraryStore = db.createObjectStore(STORES.LIBRARY_ITEMS, { keyPath: 'id' });
           libraryStore.createIndex('type', 'type', { unique: false });
           libraryStore.createIndex('parentId', 'parentId', { unique: false });
@@ -50,16 +56,29 @@ class AnnotationDB {
 
         // 创建阅读进度存储
         if (!db.objectStoreNames.contains(STORES.READING_PROGRESS)) {
+          console.log('Creating reading progress store');
           const progressStore = db.createObjectStore(STORES.READING_PROGRESS, { keyPath: 'fileUrl' });
           progressStore.createIndex('lastReadAt', 'lastReadAt', { unique: false });
         }
 
         // 创建阅读历史记录存储
         if (!db.objectStoreNames.contains(STORES.READING_HISTORY)) {
+          console.log('Creating reading history store');
           const historyStore = db.createObjectStore(STORES.READING_HISTORY, { keyPath: 'id', autoIncrement: true });
           historyStore.createIndex('fileUrl', 'fileUrl', { unique: false });
           historyStore.createIndex('timestamp', 'timestamp', { unique: false });
         }
+
+        // v2 -> v3: 添加书签存储
+        if (oldVersion < 3 && !db.objectStoreNames.contains(STORES.BOOKMARKS)) {
+          console.log('Creating bookmarks store (v3 upgrade)');
+          const bookmarksStore = db.createObjectStore(STORES.BOOKMARKS, { keyPath: 'id', autoIncrement: true });
+          bookmarksStore.createIndex('fileUrl', 'fileUrl', { unique: false });
+          bookmarksStore.createIndex('fileName', 'fileName', { unique: false });
+          bookmarksStore.createIndex('createdAt', 'createdAt', { unique: false });
+        }
+
+        console.log('Database upgrade complete');
       };
     });
   }
@@ -341,6 +360,92 @@ class AnnotationDB {
     return Promise.all(promises);
   }
 
+  // ==================== 书签相关方法 ====================
+
+  async addBookmark(bookmark) {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction([STORES.BOOKMARKS], 'readwrite');
+      const objectStore = transaction.objectStore(STORES.BOOKMARKS);
+
+      const bookmarkData = {
+        ...bookmark,
+        createdAt: new Date().toISOString()
+      };
+
+      const request = objectStore.add(bookmarkData);
+
+      request.onsuccess = (event) => {
+        bookmarkData.id = event.target.result;
+        resolve(bookmarkData);
+      };
+      request.onerror = () => reject(new Error('Failed to add bookmark'));
+    });
+  }
+
+  async getAllBookmarks() {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction([STORES.BOOKMARKS], 'readonly');
+      const objectStore = transaction.objectStore(STORES.BOOKMARKS);
+      const request = objectStore.getAll();
+
+      request.onsuccess = (event) => {
+        const results = event.target.result || [];
+        // 按创建时间降序排序
+        const sorted = results.sort((a, b) =>
+          new Date(b.createdAt) - new Date(a.createdAt)
+        );
+        resolve(sorted);
+      };
+      request.onerror = () => reject(new Error('Failed to get all bookmarks'));
+    });
+  }
+
+  async getBookmarksByFile(fileUrl) {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction([STORES.BOOKMARKS], 'readonly');
+      const objectStore = transaction.objectStore(STORES.BOOKMARKS);
+      const index = objectStore.index('fileUrl');
+      const request = index.getAll(fileUrl);
+
+      request.onsuccess = (event) => {
+        const results = event.target.result || [];
+        // 按创建时间降序排序
+        const sorted = results.sort((a, b) =>
+          new Date(b.createdAt) - new Date(a.createdAt)
+        );
+        resolve(sorted);
+      };
+      request.onerror = () => reject(new Error('Failed to get bookmarks'));
+    });
+  }
+
+  async deleteBookmark(id) {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction([STORES.BOOKMARKS], 'readwrite');
+      const objectStore = transaction.objectStore(STORES.BOOKMARKS);
+      const request = objectStore.delete(id);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(new Error('Failed to delete bookmark'));
+    });
+  }
+
+  async deleteBookmarksByFile(fileUrl) {
+    const bookmarks = await this.getBookmarksByFile(fileUrl);
+    const transaction = this.db.transaction([STORES.BOOKMARKS], 'readwrite');
+    const objectStore = transaction.objectStore(STORES.BOOKMARKS);
+
+    const promises = bookmarks.map(bookmark => {
+      return new Promise((resolve, reject) => {
+        const request = objectStore.delete(bookmark.id);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject();
+      });
+    });
+
+    return Promise.all(promises);
+  }
+
   // ==================== 清空所有数据 ====================
 
   async clearAllData() {
@@ -348,7 +453,8 @@ class AnnotationDB {
       STORES.ANNOTATIONS,
       STORES.LIBRARY_ITEMS,
       STORES.READING_PROGRESS,
-      STORES.READING_HISTORY
+      STORES.READING_HISTORY,
+      STORES.BOOKMARKS
     ];
 
     const transaction = this.db.transaction(stores, 'readwrite');
@@ -372,13 +478,15 @@ class AnnotationDB {
       annotations: await this.getAllAnnotations(),
       libraryItems: await this.getAllLibraryItems(),
       readingProgress: await this.getAllReadingProgress(),
-      readingHistory: await this.getAllReadingHistory()
+      readingHistory: await this.getAllReadingHistory(),
+      bookmarks: await this.getAllBookmarks()
     };
     console.log('=== Database Contents ===');
     console.log('Annotations:', data.annotations.length);
     console.log('Library Items:', data.libraryItems.length);
     console.log('Reading Progress:', data.readingProgress.length);
     console.log('Reading History:', data.readingHistory.length);
+    console.log('Bookmarks:', data.bookmarks.length);
     console.log('========================');
     return data;
   }

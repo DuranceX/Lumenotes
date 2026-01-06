@@ -211,7 +211,8 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
                 {/* 库图标 */}
                 <div className="settings-item">
                   <label className="settings-label">
-                    <span className="settings-label-text">TODO：库图标</span>
+                    {/* TODO 库图标 */}
+                    <span className="settings-label-text">库图标</span> 
                     <span className="settings-label-hint">显示在侧边栏顶部的库图标</span>
                   </label>
                   <div className="settings-icon-input">
@@ -244,7 +245,8 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
                 {/* 颜色模式 */}
                 <div className="settings-item">
                   <label className="settings-label">
-                    <span className="settings-label-text">TODO: 颜色模式</span>
+                    {/* TODO: 颜色模式 */}
+                    <span className="settings-label-text">颜色模式</span>
                     <span className="settings-label-hint">选择应用的主题颜色模式</span>
                   </label>
                   <select

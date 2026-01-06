@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar'
 import EpubReader from './components/EpubReader'
 import LibraryView from './components/LibraryView'
 import AnnotationsView from './components/AnnotationsView'
+import BookmarkView from './components/BookmarkView'
 import LoadingDialog from './components/LoadingDialog'
 import SettingsDialog from './components/SettingsDialog'
 import annotationDB from './utils/annotationDB'
@@ -14,6 +15,7 @@ function App() {
   const [currentFile, setCurrentFile] = useState(null)
   const [currentFolderId, setCurrentFolderId] = useState(null) // 当前选中的文件夹
   const [annotations, setAnnotations] = useState([]) // 所有标注
+  const [bookmarks, setBookmarks] = useState([]) // 所有书签
   const [dbReady, setDbReady] = useState(false) // 数据库是否已准备好
   const [activeView, setActiveView] = useState('library') // 'library', 'reader', 或 'annotations'
   const [activeSection, setActiveSection] = useState('all') // 侧边栏激活的菜单项
@@ -59,6 +61,10 @@ function App() {
         const allAnnotations = await annotationDB.getAllAnnotations();
         setAnnotations(allAnnotations);
 
+        // 加载所有书签
+        const loadedBookmarks = await annotationDB.getAllBookmarks();
+        setBookmarks(loadedBookmarks);
+
         // 加载所有资料库项目
         const libraryItems = await annotationDB.getAllLibraryItems();
         setItems(libraryItems);
@@ -66,6 +72,7 @@ function App() {
         setDbReady(true);
         console.log('Database initialized');
         console.log('- Loaded annotations:', allAnnotations.length);
+        console.log('- Loaded bookmarks:', loadedBookmarks.length);
         console.log('- Loaded library items:', libraryItems.length);
       } catch (error) {
         console.error('Failed to initialize database:', error);
@@ -297,6 +304,9 @@ function App() {
     } else if (section === 'highlights') {
       setActiveView('annotations')
       setCurrentFile(null)
+    } else if (section === 'bookmarks') {
+      setActiveView('bookmarks')
+      setCurrentFile(null)
     }
   }
 
@@ -370,6 +380,38 @@ function App() {
       handleAnnotationsChange(fileAnnotations, fileUrl)
     }
   }
+
+  // 添加书签
+  const handleAddBookmark = async (bookmarkData) => {
+    try {
+      const bookmark = await annotationDB.addBookmark(bookmarkData);
+      setBookmarks(prev => [bookmark, ...prev]);
+    } catch (error) {
+      console.error('Failed to add bookmark:', error);
+    }
+  };
+
+  // 删除书签
+  const handleDeleteBookmark = async (bookmarkId) => {
+    try {
+      await annotationDB.deleteBookmark(bookmarkId);
+      setBookmarks(prev => prev.filter(b => b.id !== bookmarkId));
+    } catch (error) {
+      console.error('Failed to delete bookmark:', error);
+    }
+  };
+
+  // 跳转到书签位置
+  const handleBookmarkClick = (bookmark) => {
+    // 找到对应的文件
+    const file = items.find(item => `file-${item.id}` === bookmark.fileUrl);
+    if (file) {
+      setCurrentFile(file);
+      setInitialCfi(bookmark.cfi);
+      setActiveView('reader'); // 切换到阅读视图
+      setActiveSection(null); // 清除菜单项的选中状态
+    }
+  };
 
   const handleCreateFolder = async (folderName, parentId = null) => {
     const newFolder = {
@@ -564,6 +606,7 @@ function App() {
           currentFile={currentFile}
           currentFolderId={currentFolderId}
           annotations={annotations}
+          bookmarks={bookmarks}
           activeSection={activeSection}
           libraryName={settings.libraryName}
           libraryIcon={settings.libraryIcon}
@@ -596,16 +639,24 @@ function App() {
               onAnnotationClick={handleAnnotationClick}
               onDeleteAnnotation={handleDeleteAnnotation}
             />
+          ) : activeView === 'bookmarks' ? (
+            <BookmarkView
+              bookmarks={bookmarks}
+              onBookmarkClick={handleBookmarkClick}
+              onDeleteBookmark={handleDeleteBookmark}
+            />
           ) : currentFile ? (
             <EpubReader
               key={currentFile.id} // 使用 key 确保切换文件时重新加载
               fileData={currentFile.fileData}
               fileId={currentFile.id}
+              fileName={currentFile.name}
               initialCfi={initialCfi}
               defaultFlowMode={settings.defaultFlowMode}
               settings={settings}
               onAnnotationsChange={handleAnnotationsChange}
               onCfiChange={handleCfiChange}
+              onAddBookmark={handleAddBookmark}
             />
           ) : null}
         </main>
