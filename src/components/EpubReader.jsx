@@ -856,6 +856,8 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         // 在滚动模式下,监听滚动位置变化
         let lastScrollState = { height: 0, top: 0, timestamp: Date.now() };
         let scrollCheckInterval = null;
+        let lastRenderedSectionCount = 0; // 追踪已渲染的章节数量
+        let isNewSectionLoadedRef = { value: false }; // 使用对象引用避免闭包问题
 
         // 监听页面渲染事件，恢复标注
         rendition.on('rendered', (section) => {
@@ -866,6 +868,14 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
 
           // 在滚动模式下设置滚动位置监控
           if (flowMode === 'scrolled' && contents && contents.document) {
+            // 每次渲染时更新章节计数
+            const currentSectionCount = rendition.getContents().length;
+            if (currentSectionCount > lastRenderedSectionCount) {
+              isNewSectionLoadedRef.value = true; // 设置标志
+              console.log(`📚 新章节加载! 章节数: ${lastRenderedSectionCount} → ${currentSectionCount}`);
+            }
+            lastRenderedSectionCount = currentSectionCount;
+
             // 如果还没有设置监控,启动定时检查
             if (!scrollCheckInterval) {
               console.log('🔧 启动滚动位置监控');
@@ -894,16 +904,15 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                   console.log(`📏 容器高度增加: ${heightDiff}px, scrollTop从${lastScrollState.top}变为${currentTop}(增量${scrollTopDiff}px), 时间差${timeDiff}ms`);
 
                   // 检查是否发生了异常跳转
-                  // 正常情况下:向上滚动加载新内容时,scrollTop应该增加(约等于heightDiff)
-                  // 异常情况:scrollTop的增量远大于应有的增量
-                  // 理论上应该是: newScrollTop = oldScrollTop + heightDiff
-                  // 但如果epub.js设置错误,scrollTop会被设置到一个错误的值
-
+                  // 只有在加载新章节时才进行跳转检测和修正
+                  // 宽度变化导致的高度变化不应该修正scrollTop
                   const expectedScrollTop = lastScrollState.top + heightDiff;
                   const scrollTopError = Math.abs(currentTop - expectedScrollTop);
 
-                  // 如果scrollTop偏差超过200px,认为是异常跳转
-                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100;
+                  // 条件1: scrollTop偏差超过200px
+                  // 条件2: 高度增量较大(>100px),说明是内容增加而非宽度调整
+                  // 条件3: 有新章节加载(通过rendered事件更新的标志)
+                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value;
 
                   if (shouldCorrect) {
                     console.log(`⚠️ 检测到异常跳转! 期望scrollTop=${expectedScrollTop}, 实际=${currentTop}, 偏差=${scrollTopError}px`);
@@ -912,12 +921,13 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                     viewerElement.scrollTop = expectedScrollTop;
                     console.log(`✅ 已修正scrollTop到: ${viewerElement.scrollTop}`);
 
-                    // 更新状态为修正后的值
+                    // 更新状态为修正后的值,并重置新章节标志
                     lastScrollState = {
                       height: currentHeight,
                       top: expectedScrollTop,
                       timestamp: now
                     };
+                    isNewSectionLoadedRef.value = false; // 重置标志
                   } else {
                     // 正常更新状态
                     lastScrollState = {
