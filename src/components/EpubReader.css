@@ -193,11 +193,11 @@
   font-weight: 500;
 }
 
-/* 浮动菜单按钮（滚动模式下显示） */
-.floating-mode-toggle {
+/* 浮动菜单按钮 */
+.floating-button {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: 36px;
+  right: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -218,15 +218,46 @@
   letter-spacing: -1px;
 }
 
-.floating-mode-toggle:hover {
+.floating-button {
   background: rgba(255, 255, 255, 1);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   transform: translateY(-2px);
   color: #1d1d1f;
 }
 
-.floating-mode-toggle:active {
+.floating-button:active {
   transform: translateY(0);
+}
+
+/* 阅读信息栏 */
+.reading-info-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+  z-index: 50;
+}
+
+/* 页码指示器 - 左下角 */
+.page-indicator {
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+}
+
+/* 阅读进度指示器 - 右下角 */
+.progress-indicator {
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
 }
 
 /* 标注工具栏 */

@@ -91,10 +91,12 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
       const folderPath = '/' + path.join('/');
       handleChange('defaultImportFolder', folderPath);
       handleChange('defaultImportFolderId', folder.id);
+      handleChange('useDefaultImportFolder', true); // 启用默认导入位置
     } else {
       // 选择了根目录
       handleChange('defaultImportFolder', '/');
       handleChange('defaultImportFolderId', null);
+      handleChange('useDefaultImportFolder', true); // 启用默认导入位置
     }
     setShowFolderSelect(false);
   };
@@ -209,7 +211,7 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
                 {/* 库图标 */}
                 <div className="settings-item">
                   <label className="settings-label">
-                    <span className="settings-label-text">库图标</span>
+                    <span className="settings-label-text">TODO：库图标</span>
                     <span className="settings-label-hint">显示在侧边栏顶部的库图标</span>
                   </label>
                   <div className="settings-icon-input">

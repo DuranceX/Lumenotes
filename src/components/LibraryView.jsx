@@ -1,9 +1,15 @@
 import { useState, useEffect } from 'react';
 import ePub from 'epubjs';
+import ContextMenu from './ContextMenu';
+import RenameDialog from './RenameDialog';
+import ConfirmDialog from './ConfirmDialog';
 import './LibraryView.css';
 
-const LibraryView = ({ items, onFileSelect }) => {
+const LibraryView = ({ items, onFileSelect, onRenameItem, onDeleteItem }) => {
   const [bookCovers, setBookCovers] = useState({});
+  const [contextMenu, setContextMenu] = useState(null);
+  const [renameDialog, setRenameDialog] = useState(null);
+  const [deleteDialog, setDeleteDialog] = useState(null);
 
   // 提取书籍封面
   useEffect(() => {
@@ -48,6 +54,59 @@ const LibraryView = ({ items, onFileSelect }) => {
     return filename.replace(/\.[^.]+$/, '');
   };
 
+  // 处理右键菜单
+  const handleContextMenu = (e, file) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      file
+    });
+  };
+
+  // 关闭右键菜单
+  const closeContextMenu = () => {
+    setContextMenu(null);
+  };
+
+  // 处理重命名
+  const handleRename = (file) => {
+    setRenameDialog(file);
+  };
+
+  // 确认重命名
+  const handleRenameConfirm = (newName) => {
+    if (renameDialog && onRenameItem) {
+      onRenameItem(renameDialog.id, newName);
+    }
+    setRenameDialog(null);
+  };
+
+  // 取消重命名
+  const handleRenameCancel = () => {
+    setRenameDialog(null);
+  };
+
+  // 处理删除
+  const handleDelete = (file) => {
+    setDeleteDialog(file);
+  };
+
+  // 确认删除
+  const handleDeleteConfirm = () => {
+    if (deleteDialog && onDeleteItem) {
+      onDeleteItem(deleteDialog.id);
+    }
+    setDeleteDialog(null);
+  };
+
+  // 取消删除
+  const handleDeleteCancel = () => {
+    setDeleteDialog(null);
+  };
+
   const files = getFiles();
 
   return (
@@ -63,6 +122,7 @@ const LibraryView = ({ items, onFileSelect }) => {
             key={file.id}
             className="book-card"
             onClick={() => onFileSelect(file)}
+            onContextMenu={(e) => handleContextMenu(e, file)}
           >
             <div className="book-cover">
               {bookCovers[file.id] ? (
@@ -122,6 +182,50 @@ const LibraryView = ({ items, onFileSelect }) => {
           </div>
         )}
       </div>
+
+      {/* 右键菜单 */}
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={[
+            {
+              label: '重命名',
+              onClick: () => handleRename(contextMenu.file)
+            },
+            {
+              type: 'divider'
+            },
+            {
+              label: '删除',
+              onClick: () => handleDelete(contextMenu.file)
+            }
+          ]}
+          onClose={closeContextMenu}
+        />
+      )}
+
+      {/* 重命名对话框 */}
+      {renameDialog && (
+        <RenameDialog
+          item={renameDialog}
+          onConfirm={handleRenameConfirm}
+          onCancel={handleRenameCancel}
+        />
+      )}
+
+      {/* 删除确认对话框 */}
+      {deleteDialog && (
+        <ConfirmDialog
+          title="删除文件"
+          message={`确定要删除"${getDisplayName(deleteDialog.name)}"吗？此操作无法撤销。`}
+          confirmText="删除"
+          cancelText="取消"
+          danger={true}
+          onConfirm={handleDeleteConfirm}
+          onCancel={handleDeleteCancel}
+        />
+      )}
     </div>
   );
 };

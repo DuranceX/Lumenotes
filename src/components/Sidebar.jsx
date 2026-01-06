@@ -217,6 +217,16 @@ const Sidebar = ({
     return false;
   };
 
+  // 移除文件扩展名（用于显示，不影响实际文件名）
+  const getDisplayName = (item) => {
+    // 如果是文件夹，直接返回名称
+    if (item.type === 'folder') {
+      return item.name;
+    }
+    // 如果是文件，移除扩展名
+    return item.name.replace(/\.[^.]+$/, '');
+  };
+
   // 处理右键菜单
   const handleContextMenu = (e, item) => {
     e.preventDefault();
@@ -238,7 +248,7 @@ const Sidebar = ({
           const itemType = item.type === 'folder' ? '文件夹' : '文件';
           setConfirmDialog({
             title: `删除${itemType}`,
-            message: `确定要删除 "${item.name}" 吗?${item.type === 'folder' ? ' 文件夹内的所有内容也将被删除。' : ''}`,
+            message: `确定要删除 "${getDisplayName(item)}" 吗?${item.type === 'folder' ? ' 文件夹内的所有内容也将被删除。' : ''}`,
             onConfirm: () => {
               onDeleteItem(item.id);
               setConfirmDialog(null);
@@ -323,7 +333,7 @@ const Sidebar = ({
             )}
           </svg>
           <div className="file-info">
-            <span className="nav-label">{item.name}</span>
+            <span className="nav-label">{getDisplayName(item)}</span>
           </div>
         </a>
         {isFolder && isExpanded && children.length > 0 && (

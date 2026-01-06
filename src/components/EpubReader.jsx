@@ -74,10 +74,11 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
 
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [readingProgress, setReadingProgress] = useState(0); // 阅读进度百分比
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [flowMode, setFlowMode] = useState(() => {
-    return localStorage.getItem('epubFlowMode') || defaultFlowMode;
+    return defaultFlowMode;
   }); // 'paginated' 或 'scrolled'
   const [annotations, setAnnotations] = useState([]); // 存储所有标注（用于UI显示）
   const [showToolbar, setShowToolbar] = useState(false);
@@ -88,10 +89,10 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
   const [noteDialogMode, setNoteDialogMode] = useState('add'); // 'add' 或 'edit'
   const [editingNote, setEditingNote] = useState(null); // 正在编辑的注释
 
-  // 保存 flowMode 到 localStorage
+  // 当设置中的默认阅读模式改变时，更新当前阅读模式
   useEffect(() => {
-    localStorage.setItem('epubFlowMode', flowMode);
-  }, [flowMode]);
+    setFlowMode(defaultFlowMode);
+  }, [defaultFlowMode]);
 
   // 处理文本选择（添加新标注）
   const handleTextSelection = useCallback((cfiRange, contents) => {
@@ -285,13 +286,14 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
           marker.setAttribute('data-note', annotation.note);
           marker.classList.add('has-note-tooltip');
 
-          // 确保 tooltip 样式已注入到当前 iframe
+          // 确保样式已注入到当前 iframe
           const ensureTooltipStyles = () => {
             const doc = contents.document;
             if (!doc.getElementById('custom-tooltip-styles')) {
               const style = doc.createElement('style');
               style.id = 'custom-tooltip-styles';
               style.textContent = `
+
                 .custom-note-tooltip {
                   position: fixed;
                   z-index: 10001;
@@ -423,7 +425,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
         console.warn(`Failed to render annotation ${annotation.id}:`, err.message, 'CFI:', annotation.cfiRange);
       }
     });
-  }, [getColorValue, noteColor]);
+  }, [getColorValue, noteColor, flowMode]);
 
   // 使用 ref 保存 renderCustomAnnotation 避免依赖
   const renderCustomAnnotationRef = useRef(renderCustomAnnotation);
@@ -700,6 +702,27 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
         await book.ready;
         console.log('Book已准备好');
 
+        // 异步生成 locations，不阻塞界面渲染
+        book.locations.generate(1024).then(() => {
+          console.log('Locations已生成，总数:', book.locations.total);
+          // locations生成完成后，如果rendition已渲染，立即更新百分比
+          if (renditionRef.current) {
+            const currentLocation = renditionRef.current.currentLocation();
+            if (currentLocation && currentLocation.start && currentLocation.start.cfi) {
+              try {
+                const percentage = book.locations.percentageFromCfi(currentLocation.start.cfi);
+                const progress = Math.round(percentage * 100);
+                setReadingProgress(progress);
+                console.log('Locations生成完成，立即更新百分比:', progress, '%');
+              } catch (err) {
+                console.warn('计算百分比失败:', err);
+              }
+            }
+          }
+        }).catch((locError) => {
+          console.warn('生成locations失败:', locError);
+        });
+
         if (!isMounted || !viewerRef.current) return;
 
         // 获取容器尺寸
@@ -784,14 +807,31 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
         rendition.on('rendered', () => {
           console.log('Page rendered, restoring annotations...');
 
-          // 注入自定义 tooltip 样式到 iframe
+          // 注入自定义样式到 iframe
           const contents = rendition.getContents()[0];
           if (contents && contents.document) {
+            // 为翻页模式添加底部padding，防止阅读信息栏遮挡文本
+            if (flowMode === 'paginated') {
+              const paddingStyle = contents.document.getElementById('custom-padding-style');
+              if (!paddingStyle) {
+                const style = contents.document.createElement('style');
+                style.id = 'custom-padding-style';
+                style.textContent = `
+                  body {
+                    padding-bottom: 40px !important;
+                  }
+                `;
+                contents.document.head.appendChild(style);
+                console.log('已注入翻页模式底部padding: 40px');
+              }
+            }
+
             const existingStyle = contents.document.getElementById('custom-tooltip-styles');
             if (!existingStyle) {
               const style = contents.document.createElement('style');
               style.id = 'custom-tooltip-styles';
               style.textContent = `
+
                 .custom-note-tooltip {
                   position: fixed;
                   z-index: 10001;
@@ -874,22 +914,40 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
         rendition.on('relocated', async (location) => {
           console.log('位置变化:', location);
           if (location && location.start) {
-            // 更新页面信息
+            // 更新页面信息和阅读进度
             if (location.start.displayed) {
-              setCurrentPage(location.start.displayed.page);
-              setTotalPages(location.start.displayed.total);
+              const current = location.start.displayed.page;
+              const total = location.start.displayed.total;
+              setCurrentPage(current);
+              setTotalPages(total);
+            }
+
+            // 使用 locations API 计算整本书的百分比
+            if (bookRef.current && bookRef.current.locations && bookRef.current.locations.total > 0) {
+              try {
+                const percentage = bookRef.current.locations.percentageFromCfi(location.start.cfi);
+                const progress = Math.round(percentage * 100);
+                setReadingProgress(progress);
+                console.log('更新百分比:', progress, '%');
+              } catch (err) {
+                console.warn('计算百分比失败:', err);
+                setReadingProgress(0);
+              }
+            } else {
+              console.warn('Locations未生成，无法计算百分比');
+              setReadingProgress(0);
             }
 
             // 保存阅读进度
             try {
-              const progress = {
+              const progressData = {
                 fileUrl: fileUrl,
                 cfiPosition: location.start.cfi,
                 currentPage: location.start.displayed?.page || 1,
                 totalPages: location.start.displayed?.total || 1,
                 percentage: location.start.percentage || 0
               };
-              await annotationDB.saveReadingProgress(progress);
+              await annotationDB.saveReadingProgress(progressData);
               console.log('Reading progress saved');
             } catch (dbError) {
               console.error('Failed to save reading progress:', dbError);
@@ -1002,13 +1060,17 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
     });
   }, [initialCfi, flowMode, onCfiChange]);
 
-  const nextPage = () => {
-    renditionRef.current?.next();
-  };
+  const nextPage = useCallback(() => {
+    if (renditionRef.current) {
+      renditionRef.current.next();
+    }
+  }, []);
 
-  const prevPage = () => {
-    renditionRef.current?.prev();
-  };
+  const prevPage = useCallback(() => {
+    if (renditionRef.current) {
+      renditionRef.current.prev();
+    }
+  }, []);
 
   const toggleFlowMode = () => {
     setFlowMode(prev => prev === 'paginated' ? 'scrolled' : 'paginated');
@@ -1158,18 +1220,28 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
 
   // 监听方向键翻页（仅在翻页模式下）
   useEffect(() => {
-    if (flowMode !== 'paginated') return;
-
     const handleKeyDown = (e) => {
+      // 只在翻页模式下处理方向键
+      if (flowMode !== 'paginated' || !renditionRef.current) return;
+
+      // 检查是否在输入框或文本区域中
+      const target = e.target;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        e.stopPropagation();
         prevPage();
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation();
         nextPage();
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    // 使用 capture 阶段以确保优先处理
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [flowMode, prevPage, nextPage]);
 
   if (!fileData || !fileId) {
@@ -1211,10 +1283,20 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
       )}
       <div className="epub-viewer" ref={viewerRef}></div>
 
-      {/* 滚动模式下的浮动菜单按钮 */}
-      {flowMode === 'scrolled' && (
-        <div className="floating-mode-toggle">
-          ···
+      {/* 浮动菜单按钮 */}
+      <div className="floating-button">
+        ···
+      </div>
+
+      {/* 阅读信息栏 */}
+      {!loading && totalPages > 0 && (
+        <div className="reading-info-bar">
+          <div className="page-indicator">
+            {currentPage} / {totalPages}
+          </div>
+          <div className="progress-indicator">
+            {readingProgress}%
+          </div>
         </div>
       )}
 
@@ -1336,35 +1418,6 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
               </div>
             </>
           )}
-        </div>
-      )}
-
-      {flowMode === 'paginated' && (
-        <div className="epub-controls">
-          <div className="control-left">
-            <div
-              className="mode-toggle-btn"
-              onClick={toggleFlowMode}
-              disabled={!renditionRef.current}
-              title="切换到滚动模式"
-            >
-              📖 翻页模式
-            </div>
-          </div>
-
-          <div className="control-center">
-            <button onClick={prevPage} disabled={!renditionRef.current}>
-              上一页
-            </button>
-            <span className="page-info">
-              {currentPage} / {totalPages}
-            </span>
-            <button onClick={nextPage} disabled={!renditionRef.current}>
-              下一页
-            </button>
-          </div>
-
-          <div className="control-right"></div>
         </div>
       )}
 

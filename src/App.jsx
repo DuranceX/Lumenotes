@@ -22,23 +22,30 @@ function App() {
   const [initialCfi, setInitialCfi] = useState(null) // 初始CFI位置，用于跳转到标注位置
   const [showSettings, setShowSettings] = useState(false) // 是否显示设置对话框
   const [settings, setSettings] = useState(() => {
-    // 从 localStorage 加载设置
-    try {
-      const saved = localStorage.getItem('appSettings');
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (error) {
-      console.error('Failed to load settings:', error);
-    }
     // 默认设置
-    return {
+    const defaultSettings = {
       defaultFlowMode: 'scrolled',
       defaultImportFolder: '/',
+      defaultImportFolderId: null,
+      useDefaultImportFolder: false, // 是否启用默认导入位置
       defaultImportFolderHandle: null,
       libraryName: '我的图书馆',
       libraryIcon: null
     };
+
+    // 从 localStorage 加载设置并合并默认值
+    try {
+      const saved = localStorage.getItem('appSettings');
+      if (saved) {
+        const parsedSettings = JSON.parse(saved);
+        // 合并默认设置和已保存的设置，确保新增的字段有默认值
+        return { ...defaultSettings, ...parsedSettings };
+      }
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+    }
+
+    return defaultSettings;
   })
 
   // 初始化数据库并加载所有数据
@@ -122,12 +129,24 @@ function App() {
         // 读取文件内容为 ArrayBuffer
         const arrayBuffer = await file.arrayBuffer()
 
+        // 确定导入位置
+        const targetParentId = settings.useDefaultImportFolder
+          ? settings.defaultImportFolderId // 使用设置的默认导入位置（可能是null表示根目录）
+          : currentFolderId; // 否则导入到当前文件夹
+
+        console.log('导入文件设置:', {
+          useDefaultImportFolder: settings.useDefaultImportFolder,
+          defaultImportFolderId: settings.defaultImportFolderId,
+          currentFolderId: currentFolderId,
+          targetParentId: targetParentId
+        });
+
         const newFile = {
           id: Date.now(),
           name: file.name,
           type: 'file',
           fileData: arrayBuffer, // 存储实际文件内容
-          parentId: currentFolderId, // 导入到当前文件夹
+          parentId: targetParentId,
           addedDate: new Date().toLocaleDateString()
         }
 
@@ -423,6 +442,8 @@ function App() {
     const settingsToSave = {
       defaultFlowMode: newSettings.defaultFlowMode,
       defaultImportFolder: newSettings.defaultImportFolder,
+      defaultImportFolderId: newSettings.defaultImportFolderId,
+      useDefaultImportFolder: newSettings.useDefaultImportFolder,
       libraryName: newSettings.libraryName,
       libraryIcon: newSettings.libraryIcon,
       highlightColors: newSettings.highlightColors,
@@ -430,6 +451,12 @@ function App() {
       noteColor: newSettings.noteColor,
       colorMode: newSettings.colorMode
     };
+
+    console.log('保存设置:', {
+      defaultImportFolder: settingsToSave.defaultImportFolder,
+      defaultImportFolderId: settingsToSave.defaultImportFolderId,
+      useDefaultImportFolder: settingsToSave.useDefaultImportFolder
+    });
 
     setSettings(newSettings);
     localStorage.setItem('appSettings', JSON.stringify(settingsToSave));
@@ -496,6 +523,8 @@ function App() {
             <LibraryView
               items={items}
               onFileSelect={handleFileSelect}
+              onRenameItem={handleRenameItem}
+              onDeleteItem={handleDeleteItem}
             />
           ) : activeView === 'annotations' ? (
             <AnnotationsView
