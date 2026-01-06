@@ -21,6 +21,7 @@ function App() {
   const [loadingMessage, setLoadingMessage] = useState('') // 加载提示信息
   const [initialCfi, setInitialCfi] = useState(null) // 初始CFI位置，用于跳转到标注位置
   const [showSettings, setShowSettings] = useState(false) // 是否显示设置对话框
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false) // 侧边栏是否折叠
   const [settings, setSettings] = useState(() => {
     // 默认设置
     const defaultSettings = {
@@ -469,9 +470,9 @@ function App() {
       {isLoading && <LoadingDialog message={loadingMessage} />}
 
       {/* 顶部工具栏 */}
-      <header className="app-toolbar">
+      <header className={`app-toolbar ${currentFile && isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <div className="toolbar-left">
-          <h1 className="app-title">Reader</h1>
+          {!(currentFile && isSidebarCollapsed) && <h1 className="app-title">Reader</h1>}
         </div>
         <div className="toolbar-center">
           {currentFile && (
@@ -480,23 +481,19 @@ function App() {
             </span>
           )}
         </div>
-        <div className="toolbar-right">
-          <input
-            type="file"
-            accept=".epub"
-            onChange={handleFileUpload}
-            id="file-input"
-            style={{ display: 'none' }}
-          />
-          <label htmlFor="file-input" className="upload-button">
-            <span className="upload-icon">+</span>
-            <span className="upload-text">导入</span>
-          </label>
-        </div>
       </header>
 
+      {/* 隐藏的文件输入，供LibraryView使用 */}
+      <input
+        type="file"
+        accept=".epub"
+        onChange={handleFileUpload}
+        id="file-input"
+        style={{ display: 'none' }}
+      />
+
       {/* 主内容区 */}
-      <div className="app-content">
+      <div className={`app-content ${isSidebarCollapsed ? 'toolbar-collapsed' : ''}`}>
         {/* 左侧边栏 */}
         <Sidebar
           items={items}
@@ -515,6 +512,7 @@ function App() {
           onClearFileSelection={handleClearFileSelection}
           onActiveSectionChange={handleActiveSectionChange}
           onSettingsClick={() => setShowSettings(true)}
+          onCollapseChange={setIsSidebarCollapsed}
         />
 
         {/* 主内容区域 */}

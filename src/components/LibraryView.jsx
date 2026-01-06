@@ -159,6 +159,24 @@ const LibraryView = ({ items, onFileSelect, onRenameItem, onDeleteItem }) => {
           </div>
         ))}
 
+        {/* 导入卡片 */}
+        <label htmlFor="file-input" className="book-card add-book-card">
+          <div className="book-cover add-book-cover">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 5v14m-7-7h14"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+          <div className="book-info">
+            <div className="book-title">导入文档</div>
+          </div>
+        </label>
+
         {files.length === 0 && (
           <div className="library-empty">
             <svg width="64" height="64" viewBox="0 0 24 24" fill="none">
@@ -178,7 +196,7 @@ const LibraryView = ({ items, onFileSelect, onRenameItem, onDeleteItem }) => {
               />
             </svg>
             <p>暂无文档</p>
-            <p className="library-empty-hint">点击顶部"导入"按钮添加 EPUB 文件</p>
+            <p className="library-empty-hint">点击"导入文档"卡片添加 EPUB 文件</p>
           </div>
         )}
       </div>

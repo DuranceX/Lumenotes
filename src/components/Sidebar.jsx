@@ -20,12 +20,22 @@ const Sidebar = ({
   onMoveItem,
   onClearFileSelection,
   onActiveSectionChange,
-  onSettingsClick
+  onSettingsClick,
+  onCollapseChange
 }) => {
   // 使用外部传入的 activeSection，如果没有则使用内部状态
   const activeSection = externalActiveSection !== undefined ? externalActiveSection : 'all';
   const setActiveSection = onActiveSectionChange || (() => {});
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  // 通知父组件折叠状态变化
+  const handleCollapseToggle = () => {
+    const newCollapsed = !isCollapsed;
+    setIsCollapsed(newCollapsed);
+    if (onCollapseChange) {
+      onCollapseChange(newCollapsed);
+    }
+  };
 
   // 从 localStorage 读取展开的文件夹状态
   const [expandedFolders, setExpandedFolders] = useState(() => {
@@ -351,7 +361,7 @@ const Sidebar = ({
       <div className="sidebar-collapse-btn-wrapper">
         <div
           className="btn-base collapse-btn"
-          onClick={() => setIsCollapsed(!isCollapsed)}
+          onClick={handleCollapseToggle}
           title={isCollapsed ? '展开侧边栏' : '折叠侧边栏'}
           type="button"
         >
