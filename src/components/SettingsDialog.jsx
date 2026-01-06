@@ -74,6 +74,97 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
     }, 50);
   };
 
+  const handleDeleteHighlightColor = (index) => {
+    const currentColors = localSettings.highlightColors || HIGHLIGHT_COLORS;
+    // 至少保留一个颜色
+    if (currentColors.length <= 1) {
+      return;
+    }
+    const updatedColors = currentColors.filter((_, i) => i !== index);
+    handleChange('highlightColors', updatedColors);
+  };
+
+  const handleDragStart = (e, index) => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index.toString());
+    // 找到最外层的 color-circle-wrapper 设置透明度
+    const wrapper = e.target.closest('.color-circle-wrapper');
+    if (wrapper) {
+      wrapper.style.opacity = '0.4';
+    }
+  };
+
+  const handleDragEnd = (e) => {
+    const wrapper = e.target.closest('.color-circle-wrapper');
+    if (wrapper) {
+      wrapper.style.opacity = '1';
+    }
+    // 移除所有拖放指示器
+    document.querySelectorAll('.color-circle-wrapper').forEach(el => {
+      el.classList.remove('drag-over-left', 'drag-over-right');
+    });
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+
+    // 移除所有拖放指示器
+    document.querySelectorAll('.color-circle-wrapper').forEach(el => {
+      el.classList.remove('drag-over-left', 'drag-over-right');
+    });
+
+    // 计算鼠标在元素中的位置
+    const wrapper = e.currentTarget;
+    const rect = wrapper.getBoundingClientRect();
+    const midpoint = rect.left + rect.width / 2;
+
+    // 根据鼠标位置显示左侧或右侧指示器
+    if (e.clientX < midpoint) {
+      wrapper.classList.add('drag-over-left');
+    } else {
+      wrapper.classList.add('drag-over-right');
+    }
+  };
+
+  const handleDragLeave = (e) => {
+    e.currentTarget.classList.remove('drag-over-left', 'drag-over-right');
+  };
+
+  const handleDrop = (e, dropIndex) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('drag-over-left', 'drag-over-right');
+
+    const dragIndex = parseInt(e.dataTransfer.getData('text/plain'), 10);
+
+    if (dragIndex === dropIndex) {
+      return;
+    }
+
+    const currentColors = localSettings.highlightColors || HIGHLIGHT_COLORS;
+    const updatedColors = [...currentColors];
+    const [draggedItem] = updatedColors.splice(dragIndex, 1);
+
+    // 计算鼠标在元素中的位置,决定插入到左侧还是右侧
+    const wrapper = e.currentTarget;
+    const rect = wrapper.getBoundingClientRect();
+    const midpoint = rect.left + rect.width / 2;
+
+    let insertIndex = dropIndex;
+    if (e.clientX >= midpoint) {
+      // 插入到右侧
+      insertIndex = dropIndex + 1;
+    }
+
+    // 如果拖动的元素在插入位置之前,需要调整插入索引
+    if (dragIndex < insertIndex) {
+      insertIndex--;
+    }
+
+    updatedColors.splice(insertIndex, 0, draggedItem);
+    handleChange('highlightColors', updatedColors);
+  };
+
   const handleFolderSelect = (folder) => {
     if (folder) {
       // 构建文件夹路径
@@ -264,11 +355,20 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
                 <div className="settings-item settings-item-column">
                   <label className="settings-label">
                     <span className="settings-label-text">高亮颜色</span>
-                    <span className="settings-label-hint">自定义高亮标注的颜色选项</span>
+                    <span className="settings-label-hint">自定义高亮标注的颜色选项,可拖动调整顺序</span>
                   </label>
                   <div className="color-palette">
                     {(localSettings.highlightColors || HIGHLIGHT_COLORS).map((color, index) => (
-                      <div key={index} className="color-circle-wrapper">
+                      <div
+                        key={color.id || index}
+                        className="color-circle-wrapper"
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={(e) => handleDrop(e, index)}
+                      >
                         <div
                           className="color-circle-display"
                           style={{ backgroundColor: color.color }}
@@ -280,6 +380,19 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
                           value={color.color}
                           onChange={(e) => handleEditHighlightColor(index, e.target.value)}
                         />
+                        <button
+                          className="color-delete-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteHighlightColor(index);
+                          }}
+                          title="删除颜色"
+                          disabled={(localSettings.highlightColors || HIGHLIGHT_COLORS).length <= 1}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
+                        </button>
                       </div>
                     ))}
                     <div className="color-circle-wrapper" onClick={handleAddHighlightColorClick}>

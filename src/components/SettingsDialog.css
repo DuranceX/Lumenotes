@@ -500,6 +500,38 @@
   width: 40px;
   height: 40px;
   flex-shrink: 0;
+  cursor: grab;
+  transition: opacity 0.2s ease;
+}
+
+.color-circle-wrapper:active {
+  cursor: grabbing;
+}
+
+/* 拖放指示器 - 左侧 */
+.color-circle-wrapper.drag-over-left::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: #007aff;
+  border-radius: 2px;
+  z-index: 10;
+}
+
+/* 拖放指示器 - 右侧 */
+.color-circle-wrapper.drag-over-right::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: #007aff;
+  border-radius: 2px;
+  z-index: 10;
 }
 
 .color-circle-display {
@@ -545,4 +577,48 @@
   background-color: #e5e5ea;
   border-color: #007aff;
   color: #007aff;
+}
+
+/* 删除按钮 */
+.color-delete-btn {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: #ff3b30;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.2s ease;
+  padding: 0;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.color-circle-wrapper:hover .color-delete-btn {
+  opacity: 1;
+}
+
+.color-delete-btn:hover {
+  background-color: #e62e24;
+}
+
+.color-delete-btn:active {
+  background-color: #d11f16;
+}
+
+.color-delete-btn:disabled {
+  opacity: 0 !important;
+  cursor: not-allowed;
+}
+
+.color-delete-btn svg {
+  width: 10px;
+  height: 10px;
 }
