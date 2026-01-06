@@ -424,7 +424,11 @@ function App() {
       defaultFlowMode: newSettings.defaultFlowMode,
       defaultImportFolder: newSettings.defaultImportFolder,
       libraryName: newSettings.libraryName,
-      libraryIcon: newSettings.libraryIcon
+      libraryIcon: newSettings.libraryIcon,
+      highlightColors: newSettings.highlightColors,
+      underlineColor: newSettings.underlineColor,
+      noteColor: newSettings.noteColor,
+      colorMode: newSettings.colorMode
     };
 
     setSettings(newSettings);

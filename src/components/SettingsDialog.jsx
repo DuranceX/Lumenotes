@@ -242,7 +242,7 @@ const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {
                 {/* 颜色模式 */}
                 <div className="settings-item">
                   <label className="settings-label">
-                    <span className="settings-label-text">颜色模式</span>
+                    <span className="settings-label-text">TODO: 颜色模式</span>
                     <span className="settings-label-hint">选择应用的主题颜色模式</span>
                   </label>
                   <select

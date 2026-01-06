@@ -23,6 +23,50 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
   const underlineColor = settings.underlineColor || UNDERLINE_COLOR;
   const noteColor = settings.noteColor || NOTE_COLOR;
 
+  // 根据颜色ID和标注类型获取实际颜色值
+  const getColorValue = useCallback((annotation) => {
+    // 新数据格式：有 colorId 字段
+    if (annotation.colorId) {
+      if (annotation.type === 'highlight') {
+        const colorConfig = highlightColors.find(c => c.id === annotation.colorId);
+        return colorConfig ? colorConfig.color : '#FFD54F';
+      } else if (annotation.type === 'underline') {
+        return underlineColor;
+      } else if (annotation.type === 'note') {
+        return noteColor;
+      }
+    }
+
+    // 旧数据格式：尝试根据颜色值匹配到对应的 colorId，然后使用当前设置
+    if (annotation.color && annotation.color.startsWith('#')) {
+      const savedColor = annotation.color.toUpperCase();
+
+      if (annotation.type === 'highlight') {
+        // 尝试在当前高亮颜色中找到匹配的颜色
+        // 首先在默认颜色中查找
+        const defaultMatch = HIGHLIGHT_COLORS.find(c => c.color.toUpperCase() === savedColor);
+        if (defaultMatch) {
+          // 找到了默认颜色，使用当前设置中对应ID的颜色
+          const currentColor = highlightColors.find(c => c.id === defaultMatch.id);
+          return currentColor ? currentColor.color : annotation.color;
+        }
+        // 如果不是默认颜色，保持原样（自定义颜色）
+        return annotation.color;
+      } else if (annotation.type === 'underline') {
+        // 下划线类型：使用当前设置的下划线颜色
+        return underlineColor;
+      } else if (annotation.type === 'note') {
+        // 注释类型：使用当前设置的注释颜色
+        return noteColor;
+      }
+
+      return annotation.color;
+    }
+
+    // 默认返回
+    return '#FFD54F';
+  }, [highlightColors, underlineColor, noteColor]);
+
   // 更新 initialCfiRef 当 initialCfi prop 变化时
   useEffect(() => {
     initialCfiRef.current = initialCfi;
@@ -153,6 +197,9 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
       return;
     }
 
+    // 获取当前标注的实际颜色值
+    const actualColor = getColorValue(annotation);
+
     // 获取所有内容区域，确保在所有可见页面渲染标注
     const allContents = renditionRef.current.getContents();
     if (!allContents || allContents.length === 0) {
@@ -189,7 +236,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
         if (annotation.type === 'note') {
           // 纯注释 - 使用虚线下划线
           marker.style.textDecoration = 'underline';
-          marker.style.textDecorationColor = annotation.color;
+          marker.style.textDecorationColor = actualColor;
           marker.style.textDecorationThickness = '2px';
           marker.style.textDecorationStyle = 'dashed';
           marker.style.textUnderlineOffset = '2px';
@@ -198,18 +245,18 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
           if (annotation.note) {
             // 如果有注释，使用双重下划线（实线 + 虚线）
             marker.style.textDecoration = 'underline';
-            marker.style.textDecorationColor = annotation.color;
+            marker.style.textDecorationColor = actualColor;
             marker.style.textDecorationThickness = '2px';
             marker.style.textDecorationStyle = 'solid';
             marker.style.textUnderlineOffset = '2px';
 
             // 添加虚线效果通过伪元素（使用 CSS 变量）
-            marker.style.setProperty('--note-color', annotation.color);
+            marker.style.setProperty('--note-color', actualColor);
             marker.classList.add('has-note');
           } else {
             // 无注释时使用普通实线下划线
             marker.style.textDecoration = 'underline';
-            marker.style.textDecorationColor = annotation.color;
+            marker.style.textDecorationColor = actualColor;
             marker.style.textDecorationThickness = '2px';
             marker.style.textUnderlineOffset = '2px';
           }
@@ -221,7 +268,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
             const b = parseInt(hex.slice(5, 7), 16);
             return `rgba(${r}, ${g}, ${b}, ${alpha})`;
           };
-          marker.style.backgroundColor = hexToRgba(annotation.color, 0.3);
+          marker.style.backgroundColor = hexToRgba(actualColor, 0.3);
 
           // 如果高亮有注释，添加虚线下划线
           if (annotation.note) {
@@ -376,7 +423,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
         console.warn(`Failed to render annotation ${annotation.id}:`, err.message, 'CFI:', annotation.cfiRange);
       }
     });
-  }, [noteColor]);
+  }, [getColorValue, noteColor]);
 
   // 使用 ref 保存 renderCustomAnnotation 避免依赖
   const renderCustomAnnotationRef = useRef(renderCustomAnnotation);
@@ -391,13 +438,13 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
   }, [onAnnotationsChange]);
 
   // 添加标注
-  const addAnnotation = useCallback((type, color) => {
+  const addAnnotation = useCallback((type, colorId) => {
     if (!selectedText || !renditionRef.current) return;
 
     const annotation = {
       id: Date.now(),
       type,
-      color,
+      colorId, // 保存颜色ID而不是颜色值
       text: selectedText.text,
       cfiRange: selectedText.cfiRange,
       createdAt: new Date().toISOString()
@@ -445,7 +492,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
     const annotation = {
       id: Date.now(),
       type: 'note',
-      color: noteColor,
+      colorId: 'note', // 使用固定的colorId
       text: selectedText.text,
       note: noteText,
       cfiRange: selectedText.cfiRange,
@@ -1045,6 +1092,33 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
     return () => clearTimeout(timer);
   }, [flowMode, loading]);
 
+  // 监听颜色设置变化，重新渲染所有标注以应用新颜色
+  useEffect(() => {
+    if (!renditionRef.current || loading) return;
+
+    console.log('Color settings changed, re-rendering annotations...');
+
+    // 清除所有已渲染的标注标记
+    const contents = renditionRef.current.getContents()[0];
+    if (contents && contents.document) {
+      const markers = contents.document.querySelectorAll('[data-annotation-id]');
+      markers.forEach(marker => {
+        const parent = marker.parentNode;
+        while (marker.firstChild) {
+          parent.insertBefore(marker.firstChild, marker);
+        }
+        parent.removeChild(marker);
+      });
+    }
+
+    // 重新渲染所有标注
+    setTimeout(() => {
+      annotationsRef.current.forEach(annotation => {
+        renderCustomAnnotationRef.current(annotation);
+      });
+    }, 100);
+  }, [highlightColors, underlineColor, noteColor, loading]);
+
   // 点击其他地方隐藏工具栏
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -1230,7 +1304,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
                 <div
                   key={highlightColor.id}
                   className={`toolbar-btn highlight-${highlightColor.id}`}
-                  onClick={() => addAnnotation('highlight', highlightColor.color)}
+                  onClick={() => addAnnotation('highlight', highlightColor.id)}
                   title={highlightColor.label}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -1241,7 +1315,7 @@ const EpubReader = ({ fileData, fileId, initialCfi, defaultFlowMode = 'scrolled'
               <div className="toolbar-divider"></div>
               <div
                 className="toolbar-btn underline-btn"
-                onClick={() => addAnnotation('underline', underlineColor)}
+                onClick={() => addAnnotation('underline', 'underline')}
                 title="下划线"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
