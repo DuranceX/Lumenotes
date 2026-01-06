@@ -12,7 +12,6 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-// TODO: 滚动模式上划时跳到底部
 const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 'scrolled', settings = {}, onAnnotationsChange, onCfiChange, onAddBookmark }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
@@ -854,12 +853,102 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
 
         if (!isMounted) return;
 
+        // 在滚动模式下,监听滚动位置变化
+        let lastScrollState = { height: 0, top: 0, timestamp: Date.now() };
+        let scrollCheckInterval = null;
+
         // 监听页面渲染事件，恢复标注
-        rendition.on('rendered', () => {
-          console.log('Page rendered, restoring annotations...');
+        rendition.on('rendered', (section) => {
+          console.log('Page rendered, section:', section?.href, 'flowMode:', flowMode);
 
           // 注入自定义样式到 iframe
           const contents = rendition.getContents()[0];
+
+          // 在滚动模式下设置滚动位置监控
+          if (flowMode === 'scrolled' && contents && contents.document) {
+            // 如果还没有设置监控,启动定时检查
+            if (!scrollCheckInterval) {
+              console.log('🔧 启动滚动位置监控');
+
+              // 尝试找到真正的外层滚动容器
+              // epub.js 的 scrolled-doc 模式通常有一个包含所有 iframe 的外层容器
+              const viewerElement = rendition.manager?.container;
+              console.log('📦 Viewer container:', viewerElement);
+              console.log('📦 Container scrollHeight:', viewerElement?.scrollHeight);
+              console.log('📦 Container scrollTop:', viewerElement?.scrollTop);
+
+              // 每16ms检查一次(约60fps)
+              scrollCheckInterval = setInterval(() => {
+                if (!viewerElement) return;
+
+                const currentHeight = viewerElement.scrollHeight;
+                const currentTop = viewerElement.scrollTop;
+                const now = Date.now();
+
+                // 如果高度增加了
+                if (currentHeight > lastScrollState.height) {
+                  const heightDiff = currentHeight - lastScrollState.height;
+                  const scrollTopDiff = currentTop - lastScrollState.top;
+                  const timeDiff = now - lastScrollState.timestamp;
+
+                  console.log(`📏 容器高度增加: ${heightDiff}px, scrollTop从${lastScrollState.top}变为${currentTop}(增量${scrollTopDiff}px), 时间差${timeDiff}ms`);
+
+                  // 检查是否发生了异常跳转
+                  // 正常情况下:向上滚动加载新内容时,scrollTop应该增加(约等于heightDiff)
+                  // 异常情况:scrollTop的增量远大于应有的增量
+                  // 理论上应该是: newScrollTop = oldScrollTop + heightDiff
+                  // 但如果epub.js设置错误,scrollTop会被设置到一个错误的值
+
+                  const expectedScrollTop = lastScrollState.top + heightDiff;
+                  const scrollTopError = Math.abs(currentTop - expectedScrollTop);
+
+                  // 如果scrollTop偏差超过200px,认为是异常跳转
+                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100;
+
+                  if (shouldCorrect) {
+                    console.log(`⚠️ 检测到异常跳转! 期望scrollTop=${expectedScrollTop}, 实际=${currentTop}, 偏差=${scrollTopError}px`);
+
+                    // 立即修正
+                    viewerElement.scrollTop = expectedScrollTop;
+                    console.log(`✅ 已修正scrollTop到: ${viewerElement.scrollTop}`);
+
+                    // 更新状态为修正后的值
+                    lastScrollState = {
+                      height: currentHeight,
+                      top: expectedScrollTop,
+                      timestamp: now
+                    };
+                  } else {
+                    // 正常更新状态
+                    lastScrollState = {
+                      height: currentHeight,
+                      top: currentTop,
+                      timestamp: now
+                    };
+                  }
+                } else if (currentTop !== lastScrollState.top) {
+                  // 高度没变但位置变了,更新位置
+                  lastScrollState = {
+                    height: currentHeight,
+                    top: currentTop,
+                    timestamp: now
+                  };
+                }
+              }, 16);
+
+              // 初始化状态
+              if (viewerElement) {
+                lastScrollState = {
+                  height: viewerElement.scrollHeight,
+                  top: viewerElement.scrollTop,
+                  timestamp: Date.now()
+                };
+                console.log(`📊 初始容器状态: height=${lastScrollState.height}, top=${lastScrollState.top}`);
+              }
+
+              console.log('✅ 滚动监控已启动');
+            }
+          }
           if (contents && contents.document) {
             // 为翻页模式添加底部padding，防止阅读信息栏遮挡文本
             if (flowMode === 'paginated') {
