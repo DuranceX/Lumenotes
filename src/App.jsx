@@ -190,6 +190,70 @@ function App() {
     }
   }
 
+  // 导入文件到指定文件夹
+  const handleImportToFolder = async (folderId) => {
+    // 创建临时文件输入元素
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.epub';
+
+    input.onchange = async (event) => {
+      const file = event.target.files[0];
+      if (file && file.name.endsWith('.epub')) {
+        // 显示加载对话框
+        setIsLoading(true);
+        setLoadingMessage('正在导入文件...');
+
+        try {
+          // 读取文件内容为 ArrayBuffer
+          const arrayBuffer = await file.arrayBuffer();
+
+          const newFile = {
+            id: Date.now(),
+            name: file.name,
+            type: 'file',
+            fileData: arrayBuffer,
+            parentId: folderId, // 导入到指定文件夹
+            addedDate: new Date().toLocaleDateString()
+          };
+
+          // 添加到文件列表
+          setItems(prevItems => [...prevItems, newFile]);
+
+          // 保存到数据库
+          if (dbReady) {
+            try {
+              await annotationDB.saveLibraryItem(newFile);
+              console.log('Library item saved to database:', newFile.name);
+
+              // 记录阅读历史(首次导入)
+              const historyEntry = {
+                fileUrl: `file-${newFile.id}`,
+                fileName: file.name,
+                action: 'import'
+              };
+              await annotationDB.addReadingHistory(historyEntry);
+              console.log('Reading history recorded:', file.name);
+            } catch (error) {
+              console.error('Failed to save library item or history:', error);
+            }
+          }
+        } catch (error) {
+          console.error('Failed to import file:', error);
+          alert('导入文件失败: ' + error.message);
+        } finally {
+          // 关闭加载对话框
+          setIsLoading(false);
+        }
+      } else {
+        alert('请选择.epub格式的文件');
+      }
+    };
+
+    // 触发文件选择
+    input.click();
+  };
+
   const handleFileSelect = async (item) => {
     if (item.type === 'file') {
       setCurrentFile(item)
@@ -513,6 +577,7 @@ function App() {
           onActiveSectionChange={handleActiveSectionChange}
           onSettingsClick={() => setShowSettings(true)}
           onCollapseChange={setIsSidebarCollapsed}
+          onImportToFolder={handleImportToFolder}
         />
 
         {/* 主内容区域 */}

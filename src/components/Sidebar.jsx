@@ -21,7 +21,8 @@ const Sidebar = ({
   onClearFileSelection,
   onActiveSectionChange,
   onSettingsClick,
-  onCollapseChange
+  onCollapseChange,
+  onImportToFolder
 }) => {
   // 使用外部传入的 activeSection，如果没有则使用内部状态
   const activeSection = externalActiveSection !== undefined ? externalActiveSection : 'all';
@@ -53,6 +54,7 @@ const Sidebar = ({
 
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
+  const [newSubfolderParentId, setNewSubfolderParentId] = useState(null); // 用于创建子文件夹
   const [draggedItem, setDraggedItem] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
@@ -71,14 +73,28 @@ const Sidebar = ({
 
   // 构建树形结构
   const buildTree = (items, parentId = null) => {
+    if (!Array.isArray(items)) {
+      return [];
+    }
+
     return items
-      .filter(item => item.parentId === parentId)
+      .filter(item => {
+        // 确保 item 是有效对象，且有必要的属性
+        return item &&
+               typeof item === 'object' &&
+               item.parentId === parentId &&
+               item.name !== undefined &&
+               item.type !== undefined;
+      })
       .sort((a, b) => {
         // 文件夹排在前面
         if (a.type !== b.type) {
           return a.type === 'folder' ? -1 : 1;
         }
-        return a.name.localeCompare(b.name);
+        // 确保 name 属性存在且是字符串，使用 String() 强制转换
+        const aName = String(a.name || '');
+        const bName = String(b.name || '');
+        return aName.localeCompare(bName);
       });
   };
 
@@ -98,9 +114,12 @@ const Sidebar = ({
   // 创建新文件夹
   const handleCreateFolder = () => {
     if (newFolderName.trim()) {
-      onCreateFolder(newFolderName.trim(), currentFolderId);
+      // 如果 newSubfolderParentId 有值，说明是创建子文件夹
+      // 否则是在根目录创建文件夹
+      onCreateFolder(newFolderName.trim(), newSubfolderParentId);
       setNewFolderName('');
       setShowNewFolderInput(false);
+      setNewSubfolderParentId(null);
     }
   };
 
@@ -242,31 +261,66 @@ const Sidebar = ({
     e.preventDefault();
     e.stopPropagation();
 
-    const menuItems = [
-      {
-        label: '重命名',
-        onClick: () => {
-          setRenameDialog(item);
-        }
-      },
-      {
-        type: 'divider'
-      },
-      {
-        label: '删除',
-        onClick: () => {
-          const itemType = item.type === 'folder' ? '文件夹' : '文件';
-          setConfirmDialog({
-            title: `删除${itemType}`,
-            message: `确定要删除 "${getDisplayName(item)}" 吗?${item.type === 'folder' ? ' 文件夹内的所有内容也将被删除。' : ''}`,
-            onConfirm: () => {
-              onDeleteItem(item.id);
-              setConfirmDialog(null);
-            }
-          });
-        }
+    const menuItems = [];
+
+    // 如果是文件夹，添加"导入文档"和"新建文件夹"选项
+    if (item.type === 'folder') {
+      if (onImportToFolder) {
+        menuItems.push({
+          label: '导入文档',
+          onClick: () => {
+            onImportToFolder(item.id);
+            setContextMenu(null);
+          }
+        });
       }
-    ];
+
+      if (onCreateFolder) {
+        menuItems.push({
+          label: '新建文件夹',
+          onClick: () => {
+            setNewSubfolderParentId(item.id); // 设置父文件夹ID
+            setShowNewFolderInput(true); // 显示输入框
+            // 确保文件夹展开,这样可以看到输入框
+            setExpandedFolders(prev => {
+              const next = new Set(prev);
+              next.add(item.id);
+              return next;
+            });
+            setContextMenu(null);
+          }
+        });
+      }
+
+      menuItems.push({
+        type: 'divider'
+      });
+    }
+
+    // 添加通用选项
+    menuItems.push({
+      label: '重命名',
+      onClick: () => {
+        setRenameDialog(item);
+      }
+    });
+    menuItems.push({
+      type: 'divider'
+    });
+    menuItems.push({
+      label: '删除',
+      onClick: () => {
+        const itemType = item.type === 'folder' ? '文件夹' : '文件';
+        setConfirmDialog({
+          title: `删除${itemType}`,
+          message: `确定要删除 "${getDisplayName(item)}" 吗?${item.type === 'folder' ? ' 文件夹内的所有内容也将被删除。' : ''}`,
+          onConfirm: () => {
+            onDeleteItem(item.id);
+            setConfirmDialog(null);
+          }
+        });
+      }
+    });
 
     setContextMenu({
       x: e.clientX,
@@ -346,8 +400,47 @@ const Sidebar = ({
             <span className="nav-label">{getDisplayName(item)}</span>
           </div>
         </a>
-        {isFolder && isExpanded && children.length > 0 && (
+        {isFolder && isExpanded && (
           <div className="folder-children">
+            {/* 如果正在为这个文件夹创建子文件夹,显示输入框 */}
+            {showNewFolderInput && newSubfolderParentId === item.id && (
+              <div className="new-folder-input-container" style={{ paddingLeft: `${10 + (level + 1) * 16}px` }}>
+                <input
+                  type="text"
+                  className="new-folder-input"
+                  placeholder="文件夹名称"
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleCreateFolder();
+                    } else if (e.key === 'Escape') {
+                      setShowNewFolderInput(false);
+                      setNewFolderName('');
+                      setNewSubfolderParentId(null);
+                    }
+                  }}
+                  autoFocus
+                />
+                <button className="btn-base confirm-btn" onClick={handleCreateFolder}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M20 6L9 17l-5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+                <button
+                  className="btn-base cancel-btn"
+                  onClick={() => {
+                    setShowNewFolderInput(false);
+                    setNewFolderName('');
+                    setNewSubfolderParentId(null);
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+            )}
             {children.map(child => renderTreeItem(child, level + 1))}
           </div>
         )}
@@ -472,7 +565,7 @@ const Sidebar = ({
                 </button>
               </div>
 
-              {showNewFolderInput && (
+              {showNewFolderInput && newSubfolderParentId === null && (
                 <div className="new-folder-input-container">
                   <input
                     type="text"
@@ -486,6 +579,7 @@ const Sidebar = ({
                       } else if (e.key === 'Escape') {
                         setShowNewFolderInput(false);
                         setNewFolderName('');
+                        setNewSubfolderParentId(null);
                       }
                     }}
                     autoFocus
@@ -500,6 +594,7 @@ const Sidebar = ({
                     onClick={() => {
                       setShowNewFolderInput(false);
                       setNewFolderName('');
+                      setNewSubfolderParentId(null);
                     }}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
