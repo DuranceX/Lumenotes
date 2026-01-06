@@ -24,14 +24,14 @@
 
 /* 对话框内容 */
 .settings-dialog-content {
-  background: #ffffff;
+  background: var(--bg-primary);
   border-radius: 12px;
   width: 800px;
   max-width: 90vw;
   height: 85vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-lg);
   animation: slideUp 0.2s ease;
 }
 
@@ -52,13 +52,13 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  border-bottom: 1px solid #e5e5ea;
+  border-bottom: 1px solid var(--border-primary);
 }
 
 .settings-title {
   font-size: 18px;
   font-weight: 600;
-  color: #1f2225;
+  color: var(--text-primary);
   margin: 0;
   letter-spacing: -0.01em;
 }
@@ -66,7 +66,7 @@
 .settings-close-btn {
   background: none;
   border: none;
-  color: #86868b;
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -77,8 +77,8 @@
 }
 
 .settings-close-btn:hover {
-  background-color: #f5f5f7;
-  color: #1f2225;
+  background-color: var(--bg-hover-light);
+  color: var(--text-primary);
 }
 
 /* 主体区域 */
@@ -91,10 +91,10 @@
 /* 左侧菜单 */
 .settings-menu {
   width: 140px;
-  border-right: 1px solid #e5e5ea;
+  border-right: 1px solid var(--border-primary);
   padding: 16px 12px;
   overflow-y: auto;
-  background-color: #f5f5f7;
+  background-color: var(--bg-primary);
 }
 
 .settings-menu-item {
@@ -110,17 +110,17 @@
   cursor: pointer;
   transition: all 0.2s ease;
   font-size: 13px;
-  color: #1d1d1f;
+  color: var(--text-primary);
   text-align: left;
 }
 
 .settings-menu-item:hover {
-  background-color: rgba(31, 34, 37, 0.04);
+  background-color: var(--bg-hover);
 }
 
 .settings-menu-item.active {
-  background-color: rgba(0, 122, 255, 0.08);
-  color: #007aff;
+  background-color: var(--bg-active);
+  color: var(--accent-primary);
 }
 
 .settings-menu-icon {
@@ -139,6 +139,7 @@
   flex: 1;
   overflow-y: auto;
   padding: 12px 24px 24px 24px;
+  background-color: var(--bg-secondary);
 }
 
 .settings-section {
@@ -148,7 +149,7 @@
 .settings-section-title {
   font-size: 18px;
   font-weight: 600;
-  color: #1f2225;
+  color: var(--text-primary);
   margin: 0 0 12px 0;
   letter-spacing: -0.01em;
 }
@@ -161,7 +162,7 @@
   gap: 32px;
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #e5e5ea;
+  border-bottom: 1px solid var(--border-primary);
   min-height: 60px;
 }
 
@@ -181,14 +182,14 @@
   display: block;
   font-size: 14px;
   font-weight: 500;
-  color: #1f2225;
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
 .settings-label-hint {
   display: block;
   font-size: 12px;
-  color: #86868b;
+  color: var(--text-secondary);
   font-weight: 400;
   line-height: 1.5;
 }
@@ -199,9 +200,9 @@
   width: 280px;
   padding: 8px 12px;
   font-size: 13px;
-  color: #1d1d1f;
-  background-color: #f5f5f7;
-  border: 1px solid #d1d1d6;
+  color: var(--text-primary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-secondary);
   border-radius: 8px;
   outline: none;
   transition: all 0.2s ease;
@@ -212,13 +213,13 @@
 
 .settings-input:focus,
 .settings-select:focus {
-  background-color: #ffffff;
-  border-color: #007aff;
+  background-color: var(--bg-input-focus);
+  border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
 }
 
 .settings-input::placeholder {
-  color: #86868b;
+  color: var(--text-secondary);
 }
 
 .settings-select {
@@ -230,6 +231,11 @@
   background-repeat: no-repeat;
   background-position: right 12px center;
   padding-right: 36px;
+}
+
+/* 深色模式下的下拉箭头 */
+:root[data-theme="dark"] .settings-select {
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M3 5L6 8L9 5' stroke='%2398989d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* 文件夹输入 */
@@ -251,9 +257,9 @@
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 500;
-  color: #007aff;
-  background-color: #f5f5f7;
-  border: 1px solid #d1d1d6;
+  color: var(--accent-primary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-secondary);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -262,8 +268,8 @@
 }
 
 .settings-folder-btn:hover {
-  background-color: #e5e5ea;
-  border-color: #007aff;
+  background-color: var(--bg-hover-light);
+  border-color: var(--accent-primary);
 }
 
 /* 图标输入 */
@@ -281,7 +287,7 @@
   height: 40px;
   border-radius: 6px;
   overflow: hidden;
-  border: 1px solid #d1d1d6;
+  border: 1px solid var(--border-secondary);
   flex-shrink: 0;
 }
 
@@ -296,7 +302,7 @@
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 500;
-  border: 1px solid #d1d1d6;
+  border: 1px solid var(--border-secondary);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -304,22 +310,22 @@
 }
 
 .settings-icon-btn {
-  color: #007aff;
-  background-color: #f5f5f7;
+  color: var(--accent-primary);
+  background-color: var(--bg-input);
 }
 
 .settings-icon-btn:hover {
-  background-color: #e5e5ea;
-  border-color: #007aff;
+  background-color: var(--bg-hover-light);
+  border-color: var(--accent-primary);
 }
 
 .settings-icon-remove-btn {
   color: #ff3b30;
-  background-color: #ffffff;
+  background-color: var(--bg-primary);
 }
 
 .settings-icon-remove-btn:hover {
-  background-color: #fff5f4;
+  background-color: var(--bg-danger-hover);
   border-color: #ff3b30;
 }
 
@@ -329,7 +335,7 @@
   gap: 12px;
   justify-content: flex-end;
   padding: 12px 20px;
-  border-top: 1px solid #e5e5ea;
+  border-top: 1px solid var(--border-primary);
 }
 
 .settings-button {
@@ -344,21 +350,21 @@
 }
 
 .settings-button-cancel {
-  background-color: #f5f5f7;
-  color: #1d1d1f;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .settings-button-cancel:hover {
-  background-color: #e5e5ea;
+  background-color: var(--bg-hover-light);
 }
 
 .settings-button-save {
-  background-color: #007aff;
+  background-color: var(--accent-primary);
   color: #ffffff;
 }
 
 .settings-button-save:hover {
-  background-color: #0051d5;
+  background-color: var(--accent-primary-hover);
 }
 
 /* 滚动条样式 */
@@ -374,13 +380,13 @@
 
 .settings-menu::-webkit-scrollbar-thumb,
 .settings-panel::-webkit-scrollbar-thumb {
-  background: #d1d1d6;
+  background: var(--border-secondary);
   border-radius: 4px;
 }
 
 .settings-menu::-webkit-scrollbar-thumb:hover,
 .settings-panel::-webkit-scrollbar-thumb:hover {
-  background: #b0b0b0;
+  background: var(--text-secondary);
 }
 
 /* 响应式 */
@@ -397,7 +403,7 @@
   .settings-menu {
     width: 100%;
     border-right: none;
-    border-bottom: 1px solid #e5e5ea;
+    border-bottom: 1px solid var(--border-primary);
     padding: 12px;
     display: flex;
     gap: 8px;
@@ -465,17 +471,18 @@
 .color-picker {
   width: 32px;
   height: 32px;
-  border: 1px solid #d1d1d6;
+  border: 1px solid var(--border-secondary);
   border-radius: 50%;
   cursor: pointer;
   transition: all 0.2s ease;
   flex-shrink: 0;
   background: none;
   padding: 0;
+  color-scheme: light dark;
 }
 
 .color-picker:hover {
-  border-color: #007aff;
+  border-color: var(--accent-primary);
 }
 
 .color-picker::-webkit-color-swatch-wrapper {
@@ -485,6 +492,11 @@
 .color-picker::-webkit-color-swatch {
   border: none;
   border-radius: 50%;
+}
+
+/* 深色模式下的颜色选择器 */
+:root[data-theme="dark"] .color-picker,.color-circle-picker{
+  color-scheme: dark;
 }
 
 /* 颜色调色板 */
@@ -516,7 +528,7 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background-color: #007aff;
+  background-color: var(--accent-primary);
   border-radius: 2px;
   z-index: 10;
 }
@@ -529,7 +541,7 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background-color: #007aff;
+  background-color: var(--accent-primary);
   border-radius: 2px;
   z-index: 10;
 }
@@ -538,7 +550,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 2px solid #e5e5ea;
+  border: 2px solid var(--border-light);
   cursor: pointer;
   transition: all 0.2s ease;
   position: absolute;
@@ -548,7 +560,7 @@
 }
 
 .color-circle-wrapper:hover .color-circle-display {
-  border-color: #007aff;
+  border-color: var(--accent-primary);
 }
 
 .color-circle-picker {
@@ -564,9 +576,9 @@
 }
 
 .add-color-btn {
-  background-color: #f5f5f7;
-  color: #86868b;
-  border: 2px dashed #d1d1d6;
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  border: 2px dashed var(--border-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -574,9 +586,9 @@
 }
 
 .color-circle-wrapper:hover .add-color-btn {
-  background-color: #e5e5ea;
-  border-color: #007aff;
-  color: #007aff;
+  background-color: var(--bg-hover-light);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
 }
 
 /* 删除按钮 */
@@ -588,7 +600,7 @@
   height: 18px;
   border-radius: 50%;
   background-color: #ff3b30;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--bg-primary);
   color: #ffffff;
   cursor: pointer;
   display: flex;

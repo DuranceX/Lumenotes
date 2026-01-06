@@ -12,7 +12,7 @@
   width: 100%;
   min-height: 0;
   overflow: auto;
-  background-color: #fafafa;
+  background-color: #f5f5f7;
   margin: 0;
   box-sizing: border-box;
   transition: opacity 0.15s ease;
@@ -23,17 +23,17 @@
 }
 
 .epub-viewer::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #f5f5f7;
   border-radius: 4px;
 }
 
 .epub-viewer::-webkit-scrollbar-thumb {
-  background: #888;
+  background: #86868b;
   border-radius: 4px;
 }
 
 .epub-viewer::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: #1d1d1f;
 }
 
 .epub-placeholder {
@@ -42,7 +42,7 @@
   justify-content: center;
   height: 100%;
   font-size: 1.2rem;
-  color: #666;
+  color: #86868b;
 }
 
 .epub-loading {
@@ -56,7 +56,7 @@
   align-items: center;
   justify-content: center;
   gap: 20px;
-  background-color: #fafafa;
+  background-color: #f5f5f7;
   z-index: 1000;
   animation: loadingFadeIn 0.2s ease;
 }
@@ -93,7 +93,7 @@
 .epub-loading p {
   font-size: 16px;
   font-weight: 500;
-  color: #1f2225;
+  color: #1d1d1f;
   letter-spacing: -0.01em;
   margin: 0;
   text-align: center;
@@ -104,7 +104,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px 20px;
-  background: rgba(255, 255, 255, 0.8);
+  background: #ffffff;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid #e5e5ea;
@@ -144,8 +144,8 @@
 }
 
 .mode-toggle-btn:hover:not(:disabled) {
-  background-color: #e5e5ea;
-  border-color: #c7c7cc;
+  background-color: rgba(0, 0, 0, 0.05);
+  border-color: #e5e5ea;
 }
 
 .mode-toggle-btn:disabled {
@@ -208,7 +208,7 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  background: rgba(255, 255, 255, 0.95);
+  background: #ffffff;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid #e5e5ea;
@@ -223,7 +223,7 @@
 }
 
 .floating-button:hover {
-  background: rgba(255, 255, 255, 1);
+  background: #ffffff;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   transform: translateY(-2px);
   color: #1d1d1f;
@@ -239,12 +239,12 @@
   bottom: 60px;
   right: 0;
   min-width: 160px;
-  background: rgba(255, 255, 255, 0.98);
+  background: #ffffff;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid #e5e5ea;
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   padding: 8px;
   animation: floatingMenuFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -274,7 +274,7 @@
 }
 
 .floating-menu-item:hover {
-  background: rgba(0, 122, 255, 0.08);
+  background: rgba(0, 0, 0, 0.05);
   color: #007aff;
 }
 
@@ -308,14 +308,14 @@
 .page-indicator {
   font-size: 13px;
   font-weight: 500;
-  color: #666;
+  color: #86868b;
 }
 
 /* 阅读进度指示器 - 右下角 */
 .progress-indicator {
   font-size: 13px;
   font-weight: 500;
-  color: #666;
+  color: #86868b;
 }
 
 /* 标注工具栏 */
@@ -324,11 +324,11 @@
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.95);
+  background: #ffffff;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   z-index: 1000;
   animation: toolbarFadeIn 0.15s ease;
   opacity: 1;
@@ -415,6 +415,6 @@ svg.epub-annotation > path {
   left: 0;
   right: 0;
   bottom: -5px;
-  border-bottom: 2px dashed var(--note-color, #666666);
+  border-bottom: 2px dashed #666666;
   pointer-events: none;
 }

@@ -21,14 +21,14 @@
   background: rgba(30, 30, 30, 0.95);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  color: #ffffff;
+  color: var(--bg-primary);
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 13px;
   line-height: 1.5;
   max-width: 300px;
   word-break: break-word;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-md);
   position: relative;
 }
 

@@ -1,7 +1,7 @@
 /* 书签视图 */
 .bookmark-view {
   height: 100%;
-  background-color: #f5f5f7;
+  background-color: var(--bg-secondary);
   overflow-y: auto;
   padding: 24px 32px;
 }
@@ -16,14 +16,14 @@
 .bookmark-title {
   font-size: 24px;
   font-weight: 600;
-  color: #1f2225;
+  color: var(--text-primary);
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .bookmark-count {
   font-size: 14px;
-  color: #86868b;
+  color: var(--text-secondary);
   font-weight: 400;
 }
 
@@ -44,29 +44,29 @@
 .bookmark-group-title {
   font-size: 14px;
   font-weight: 600;
-  color: #86868b;
+  color: var(--text-secondary);
   padding: 0 16px 8px;
-  border-bottom: 1px solid #e5e5ea;
+  border-bottom: 1px solid var(--border-primary);
   margin-bottom: 8px;
 }
 
 /* 书签项 */
 .bookmark-item {
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
   border-radius: 12px;
   padding: 16px;
   display: flex;
   gap: 12px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .bookmark-item:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-primary);
 }
 
 .bookmark-item:active {
@@ -80,9 +80,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 122, 255, 0.1);
+  background: var(--bg-active);
   border-radius: 8px;
-  color: #007aff;
+  color: var(--accent-primary);
 }
 
 .bookmark-item-content {
@@ -96,7 +96,7 @@
 .bookmark-item-title {
   font-size: 16px;
   font-weight: 500;
-  color: #1f2225;
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -104,7 +104,7 @@
 
 .bookmark-item-note {
   font-size: 14px;
-  color: #86868b;
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -119,7 +119,7 @@
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #aeaeb2;
+  color: var(--text-tertiary);
   margin-top: 4px;
 }
 
@@ -138,13 +138,13 @@
   align-items: center;
   justify-content: center;
   padding: 80px 20px;
-  color: #86868b;
+  color: var(--text-secondary);
   text-align: center;
 }
 
 .bookmark-empty svg {
   margin-bottom: 16px;
-  color: #d1d1d6;
+  color: var(--border-secondary);
 }
 
 .bookmark-empty p {
@@ -155,7 +155,7 @@
 
 .bookmark-empty-hint {
   font-size: 14px !important;
-  color: #aeaeb2 !important;
+  color: var(--text-tertiary) !important;
   font-weight: 400 !important;
 }
 
@@ -169,12 +169,12 @@
 }
 
 .bookmark-view::-webkit-scrollbar-thumb {
-  background: #d1d1d6;
+  background: var(--border-secondary);
   border-radius: 4px;
 }
 
 .bookmark-view::-webkit-scrollbar-thumb:hover {
-  background: #aeaeb2;
+  background: var(--text-tertiary);
 }
 
 /* 响应式布局 */

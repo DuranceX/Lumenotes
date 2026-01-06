@@ -24,9 +24,9 @@
 
 /* 对话框内容 */
 .dialog-content {
-  background: #ffffff;
+  background: var(--bg-primary);
   border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-lg);
   padding: 24px;
   min-width: 400px;
   max-width: 500px;
@@ -47,7 +47,7 @@
 .dialog-title {
   font-size: 18px;
   font-weight: 600;
-  color: #1d1d1f;
+  color: var(--text-primary);
   margin: 0 0 20px 0;
   letter-spacing: -0.01em;
 }
@@ -56,7 +56,7 @@
   width: 100%;
   padding: 10px 12px;
   font-size: 14px;
-  border: 1px solid #d1d1d6;
+  border: 1px solid var(--border-secondary);
   border-radius: 8px;
   outline: none;
   transition: border-color 0.2s ease;
@@ -64,13 +64,13 @@
 }
 
 .dialog-input:focus {
-  border-color: #007aff;
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--bg-active);
 }
 
 .dialog-hint {
   font-size: 12px;
-  color: #86868b;
+  color: var(--text-secondary);
   margin: 8px 0 0 0;
 }
 
@@ -93,21 +93,21 @@
 }
 
 .dialog-button-secondary {
-  background-color: #f5f5f7;
-  color: #1d1d1f;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .dialog-button-secondary:hover {
-  background-color: #e5e5ea;
+  background-color: var(--border-primary);
 }
 
 .dialog-button-primary {
-  background-color: #007aff;
-  color: #ffffff;
+  background-color: var(--accent-primary);
+  color: var(--bg-primary);
 }
 
 .dialog-button-primary:hover:not(:disabled) {
-  background-color: #0051d5;
+  background-color: var(--accent-primary-hover);
 }
 
 .dialog-button-primary:disabled {
@@ -126,7 +126,7 @@
 
 .dialog-message {
   font-size: 14px;
-  color: #1d1d1f;
+  color: var(--text-primary);
   line-height: 1.6;
   margin: 0 0 20px 0;
 }

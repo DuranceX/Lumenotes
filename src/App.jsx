@@ -27,6 +27,7 @@ function App() {
   const [settings, setSettings] = useState(() => {
     // 默认设置
     const defaultSettings = {
+      colorMode: 'auto', // 'auto', 'light', 'dark'
       defaultFlowMode: 'scrolled',
       defaultImportFolder: '/',
       defaultImportFolderId: null,
@@ -82,6 +83,39 @@ function App() {
 
     initDB();
   }, []);
+
+  // 应用颜色模式
+  useEffect(() => {
+    const applyColorMode = () => {
+      const { colorMode } = settings;
+      const root = document.documentElement;
+
+      if (colorMode === 'auto') {
+        // 检测系统主题
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+      } else {
+        root.setAttribute('data-theme', colorMode);
+      }
+    };
+
+    applyColorMode();
+
+    // 如果是自动模式,监听系统主题变化
+    if (settings.colorMode === 'auto') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleChange = () => applyColorMode();
+
+      // 使用新的API或降级到旧API
+      if (mediaQuery.addEventListener) {
+        mediaQuery.addEventListener('change', handleChange);
+        return () => mediaQuery.removeEventListener('change', handleChange);
+      } else {
+        mediaQuery.addListener(handleChange);
+        return () => mediaQuery.removeListener(handleChange);
+      }
+    }
+  }, [settings.colorMode]);
 
   // 处理标注变化并保存到数据库
   const handleAnnotationsChange = useCallback(async (newAnnotations, fileIdentifier) => {
