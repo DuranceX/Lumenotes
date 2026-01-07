@@ -936,11 +936,77 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                   const bgLevel2 = isDarkTheme ? adjustBrightness(baseColor, 1.4) : adjustBrightness(baseColor, 0.90);
                   const bgLevel3 = isDarkTheme ? adjustBrightness(baseColor, 1.6) : adjustBrightness(baseColor, 0.85);
 
+                  // 计算标题的相对字号
+                  const baseFontSize = appearanceRef.current.fontSize;
+                  const h1Size = Math.round(baseFontSize * 2.0);
+                  const h2Size = Math.round(baseFontSize * 1.5);
+                  const h3Size = Math.round(baseFontSize * 1.25);
+                  const h4Size = Math.round(baseFontSize * 1.125);
+                  const h5Size = Math.round(baseFontSize * 1.0);
+                  const h6Size = Math.round(baseFontSize * 0.875);
+
                   // 注入自定义样式
                   styleTag.textContent = `
                     /* 设置 body 的背景色和默认文字颜色 */
                     body {
                       background-color: ${baseColor} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                    }
+
+                    /* 为所有文本元素应用字体、字号、字重和颜色 */
+                    body, p, li, td, th, div, span, a {
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                      font-size: ${baseFontSize}px !important;
+                      font-weight: ${appearanceRef.current.fontWeight} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+
+                    /* 为非标题元素应用行高 */
+                    p, li, td, th, div, span {
+                      line-height: ${appearanceRef.current.lineHeight} !important;
+                    }
+
+                    /* 强制覆盖所有带类名的元素的文字颜色 */
+                    p[class], div[class], span[class], li[class], td[class], th[class], a[class] {
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+
+                    /* 标题使用相对字号，保持层次感 */
+                    h1 {
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                      font-size: ${h1Size}px !important;
+                      font-weight: ${appearanceRef.current.fontWeight} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+                    h2 {
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                      font-size: ${h2Size}px !important;
+                      font-weight: ${appearanceRef.current.fontWeight} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+                    h3 {
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                      font-size: ${h3Size}px !important;
+                      font-weight: ${appearanceRef.current.fontWeight} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+                    h4 {
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                      font-size: ${h4Size}px !important;
+                      font-weight: ${appearanceRef.current.fontWeight} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+                    h5 {
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                      font-size: ${h5Size}px !important;
+                      font-weight: ${appearanceRef.current.fontWeight} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+                    h6 {
+                      font-family: ${appearanceRef.current.fontFamily} !important;
+                      font-size: ${h6Size}px !important;
+                      font-weight: ${appearanceRef.current.fontWeight} !important;
                       color: ${appearanceRef.current.textColor} !important;
                     }
 
@@ -977,7 +1043,8 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           }
 
           // 在滚动模式下设置滚动位置监控
-          if (flowMode === 'scrolled' && contents && contents.document) {
+          const firstContents = rendition.getContents()[0];
+          if (flowMode === 'scrolled' && firstContents && firstContents.document) {
             // 每次渲染时更新章节计数
             const currentSectionCount = rendition.getContents().length;
             if (currentSectionCount > lastRenderedSectionCount) {
@@ -1520,11 +1587,77 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
             const bgLevel2 = isDarkTheme ? adjustBrightness(baseColor, 1.4) : adjustBrightness(baseColor, 0.90);
             const bgLevel3 = isDarkTheme ? adjustBrightness(baseColor, 1.6) : adjustBrightness(baseColor, 0.85);
 
+            // 计算标题的相对字号
+            const baseFontSize = appearance.fontSize;
+            const h1Size = Math.round(baseFontSize * 2.0);
+            const h2Size = Math.round(baseFontSize * 1.5);
+            const h3Size = Math.round(baseFontSize * 1.25);
+            const h4Size = Math.round(baseFontSize * 1.125);
+            const h5Size = Math.round(baseFontSize * 1.0);
+            const h6Size = Math.round(baseFontSize * 0.875);
+
             // 注入自定义样式
             styleTag.textContent = `
               /* 设置 body 的背景色和默认文字颜色 */
               body {
                 background-color: ${baseColor} !important;
+                color: ${appearance.textColor} !important;
+                font-family: ${appearance.fontFamily} !important;
+              }
+
+              /* 为所有文本元素应用字体、字号、字重和颜色 */
+              body, p, li, td, th, div, span, a {
+                font-family: ${appearance.fontFamily} !important;
+                font-size: ${baseFontSize}px !important;
+                font-weight: ${appearance.fontWeight} !important;
+                color: ${appearance.textColor} !important;
+              }
+
+              /* 为非标题元素应用行高 */
+              p, li, td, th, div, span {
+                line-height: ${appearance.lineHeight} !important;
+              }
+
+              /* 强制覆盖所有带类名的元素的文字颜色 */
+              p[class], div[class], span[class], li[class], td[class], th[class], a[class] {
+                color: ${appearance.textColor} !important;
+              }
+
+              /* 标题使用相对字号，保持层次感 */
+              h1 {
+                font-family: ${appearance.fontFamily} !important;
+                font-size: ${h1Size}px !important;
+                font-weight: ${appearance.fontWeight} !important;
+                color: ${appearance.textColor} !important;
+              }
+              h2 {
+                font-family: ${appearance.fontFamily} !important;
+                font-size: ${h2Size}px !important;
+                font-weight: ${appearance.fontWeight} !important;
+                color: ${appearance.textColor} !important;
+              }
+              h3 {
+                font-family: ${appearance.fontFamily} !important;
+                font-size: ${h3Size}px !important;
+                font-weight: ${appearance.fontWeight} !important;
+                color: ${appearance.textColor} !important;
+              }
+              h4 {
+                font-family: ${appearance.fontFamily} !important;
+                font-size: ${h4Size}px !important;
+                font-weight: ${appearance.fontWeight} !important;
+                color: ${appearance.textColor} !important;
+              }
+              h5 {
+                font-family: ${appearance.fontFamily} !important;
+                font-size: ${h5Size}px !important;
+                font-weight: ${appearance.fontWeight} !important;
+                color: ${appearance.textColor} !important;
+              }
+              h6 {
+                font-family: ${appearance.fontFamily} !important;
+                font-size: ${h6Size}px !important;
+                font-weight: ${appearance.fontWeight} !important;
                 color: ${appearance.textColor} !important;
               }
 
@@ -1850,8 +1983,47 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         <ReaderAppearanceDialog
           appearance={appearance}
           onSave={(newAppearance) => {
+            const oldViewMode = appearance.viewMode;
             saveAppearance(newAppearance);
             setShowAppearanceDialog(false);
+
+            // 如果视图模式改变，重新渲染
+            if (oldViewMode !== newAppearance.viewMode && renditionRef.current && bookRef.current) {
+              const currentLocation = renditionRef.current.currentLocation();
+              const currentCfi = currentLocation?.start?.cfi;
+
+              // 清空容器
+              if (viewerRef.current) {
+                viewerRef.current.innerHTML = '';
+              }
+
+              // 重新创建 rendition
+              const newSpread = newAppearance.viewMode === 'double' ? 'auto' : 'none';
+              const newRendition = bookRef.current.renderTo(viewerRef.current, {
+                width: '100%',
+                height: flowMode === 'scrolled' ? '100%' : '100%',
+                spread: newSpread,
+                flow: flowMode === 'scrolled' ? 'scrolled-doc' : 'paginated',
+                manager: flowMode === 'scrolled' ? 'continuous' : 'default',
+                allowScriptedContent: true
+              });
+
+              renditionRef.current = newRendition;
+
+              // 恢复位置并触发页面更新
+              const displayPromise = currentCfi ? newRendition.display(currentCfi) : newRendition.display();
+
+              displayPromise.then(() => {
+                // 触发页面更新
+                if (flowMode === 'paginated') {
+                  const location = newRendition.currentLocation();
+                  if (location && location.start) {
+                    setCurrentPage(location.start.displayed.page);
+                    setTotalPages(location.start.displayed.total);
+                  }
+                }
+              });
+            }
           }}
           onCancel={() => setShowAppearanceDialog(false)}
         />

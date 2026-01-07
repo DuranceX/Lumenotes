@@ -39,6 +39,7 @@ export const FONT_WEIGHTS = [
 // 行高选项
 export const LINE_HEIGHTS = [
   { id: 'tight', name: '紧凑', value: 1.4 },
+  { id: 'default', name: '默认', value: 1.5 },
   { id: 'normal', name: '正常', value: 1.6 },
   { id: 'relaxed', name: '舒适', value: 1.8 },
   { id: 'loose', name: '宽松', value: 2.0 },
@@ -71,7 +72,7 @@ export const APPEARANCE_PRESETS = {
 export const DEFAULT_APPEARANCE = {
   viewMode: VIEW_MODES.SINGLE,
   fontFamily: FONT_FAMILIES[0].value,
-  fontSize: FONT_SIZES[2].value, // 18px
+  fontSize: FONT_SIZES[1].value, // 16px
   fontWeight: FONT_WEIGHTS[1].value, // 400
   lineHeight: LINE_HEIGHTS[1].value, // 1.6
   backgroundColor: APPEARANCE_PRESETS.LIGHT.backgroundColor,
