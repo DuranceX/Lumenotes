@@ -40,7 +40,14 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick, onDeleteAnnota
 
     // 按类型过滤
     if (filterType !== 'all') {
-      result = result.filter(ann => ann.type === filterType);
+      result = result.filter(ann => {
+        // 如果筛选"注释"，则显示纯注释 + 带注释的高亮/下划线
+        if (filterType === 'note') {
+          return ann.type === 'note' || ann.note;
+        }
+        // 其他筛选按原有逻辑
+        return ann.type === filterType;
+      });
     }
 
     // 排序
@@ -251,15 +258,54 @@ const AnnotationCard = ({ annotation, fileName, onClick, onContextMenu }) => {
           <span className="card-divider">•</span>
           <span className="card-date">{formatDate(annotation.id)}</span>
         </div>
-        <span
-          className={`card-type-badge ${annotation.type}`}
-          style={{
-            backgroundColor: `${annotation.color}20`,
-            color: annotation.color
-          }}
-        >
-          {annotation.type === 'highlight' ? '高亮' : annotation.type === 'underline' ? '下划线' : '注释'}
-        </span>
+        <div className="card-badges">
+          {/* 显示标注类型标签 */}
+          {annotation.type === 'highlight' && (
+            <span
+              className="card-type-badge highlight"
+              style={{
+                backgroundColor: `${annotation.color}20`,
+                color: annotation.color
+              }}
+            >
+              高亮
+            </span>
+          )}
+          {annotation.type === 'underline' && (
+            <span
+              className="card-type-badge underline"
+              style={{
+                backgroundColor: `${annotation.color}20`,
+                color: annotation.color
+              }}
+            >
+              下划线
+            </span>
+          )}
+          {annotation.type === 'note' && (
+            <span
+              className="card-type-badge note"
+              style={{
+                backgroundColor: `${annotation.color}20`,
+                color: annotation.color
+              }}
+            >
+              注释
+            </span>
+          )}
+          {/* 如果高亮或下划线有注释，额外显示注释标签 */}
+          {(annotation.type === 'highlight' || annotation.type === 'underline') && annotation.note && (
+            <span
+              className="card-type-badge note"
+              style={{
+                backgroundColor: `${annotation.color}20`,
+                color: annotation.color
+              }}
+            >
+              注释
+            </span>
+          )}
+        </div>
       </div>
 
       {/* 标注内容 */}

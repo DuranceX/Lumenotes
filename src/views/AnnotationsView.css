@@ -186,6 +186,12 @@
   white-space: nowrap;
 }
 
+.card-badges {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 .card-type-badge {
   padding: 3px 8px;
   font-size: 11px;
