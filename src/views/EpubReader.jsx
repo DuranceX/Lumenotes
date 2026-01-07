@@ -99,6 +99,9 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [showAppearanceDialog, setShowAppearanceDialog] = useState(false); // 是否显示外观设置对话框
   const [showNavigationPanel, setShowNavigationPanel] = useState(false); // 是否显示导航面板
   const [toc, setToc] = useState([]); // 目录数据
+  const [images, setImages] = useState([]); // 图片数据
+  const [showImagePreview, setShowImagePreview] = useState(false); // 是否显示图片预览
+  const [previewImage, setPreviewImage] = useState(null); // 当前预览的图片
 
   // 使用外观设置 store
   const { appearance, saveAppearance } = useReaderAppearance();
@@ -166,9 +169,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const handleTocItemClick = useCallback((item) => {
     if (!renditionRef.current || !item.href) return;
 
-    renditionRef.current.display(item.href).then(() => {
-      setShowNavigationPanel(false);
-    });
+    renditionRef.current.display(item.href);
   }, []);
 
   // 处理标注点击（跳转到标注位置）
@@ -184,9 +185,6 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       console.warn('annotation.cfiRange is missing:', annotation);
       return;
     }
-
-    // 关闭面板
-    setShowNavigationPanel(false);
 
     // 设置导航标志，禁用滚动修正
     isNavigatingRef.current = true;
@@ -232,16 +230,116 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     });
   }, [flowMode]);
 
-  // 处理图片点击（暂时只关闭面板）
+  // 处理图片点击 - 显示大图预览
   const handleImageClick = useCallback((image) => {
-    // TODO: 实现图片预览功能
     console.log('Image clicked:', image);
+    setPreviewImage(image);
+    setShowImagePreview(true);
   }, []);
 
   // 处理搜索
   const handleSearch = useCallback((query) => {
     // TODO: 实现搜索功能
     console.log('Search query:', query);
+  }, []);
+
+  // 从 EPUB 中提取所有图片
+  const extractImages = useCallback(async (book) => {
+    if (!book) return;
+
+    try {
+      console.log('开始提取图片...');
+      const extractedImages = [];
+
+      // 等待 manifest 加载完成
+      await book.loaded.resources;
+
+      const manifest = book.packaging.manifest;
+      console.log('Manifest 加载完成，资源数:', Object.keys(manifest).length);
+
+      // 获取 archive 中的文件列表
+      const archiveFiles = Object.keys(book.archive.zip.files);
+      console.log('Archive 中的文件数:', archiveFiles.length);
+      console.log('Archive 文件示例:', archiveFiles.slice(0, 10));
+
+      // 找出所有图片文件（用于调试）
+      const imageFilesInArchive = archiveFiles.filter(f =>
+        /\.(jpg|jpeg|png|gif|svg|webp)$/i.test(f)
+      );
+      console.log(`Archive 中的图片文件数: ${imageFilesInArchive.length}`);
+      console.log('图片文件示例:', imageFilesInArchive.slice(0, 5));
+
+      // 直接从 manifest 中找到所有图片资源
+      const imageItems = Object.values(manifest).filter(item => {
+        const mediaType = item['media-type'] || item.type || '';
+        return mediaType.startsWith('image/');
+      });
+
+      console.log(`在 manifest 中找到 ${imageItems.length} 个图片资源`);
+
+      // 提取每个图片
+      for (const imgItem of imageItems) {
+        try {
+          console.log(`处理图片: manifest href = "${imgItem.href}"`);
+
+          // 从 manifest href 中获取文件名
+          const fileName = imgItem.href.split('/').pop();
+          console.log(`  文件名: "${fileName}"`);
+
+          // 在 archive 中查找匹配的文件
+          // 方法1: 完全匹配
+          let matchingFile = archiveFiles.find(f => f === imgItem.href);
+
+          // 方法2: 文件名匹配（不含路径）
+          if (!matchingFile) {
+            matchingFile = archiveFiles.find(f => {
+              const archiveFileName = f.split('/').pop();
+              return archiveFileName === fileName;
+            });
+          }
+
+          // 方法3: 尾部匹配
+          if (!matchingFile) {
+            matchingFile = archiveFiles.find(f => f.endsWith('/' + fileName));
+          }
+
+          console.log(`  匹配到的文件: "${matchingFile}"`);
+
+          if (!matchingFile) {
+            console.warn(`  ❌ 未找到匹配的文件`);
+            continue;
+          }
+
+          // 直接从 zip 文件中获取数据并创建 blob URL
+          const zipFile = book.archive.zip.files[matchingFile];
+          if (!zipFile) {
+            console.warn(`  ❌ ZIP 文件不存在: ${matchingFile}`);
+            continue;
+          }
+
+          // 获取文件数据
+          const blob = await zipFile.async('blob');
+          const imgUrl = URL.createObjectURL(blob);
+          const caption = fileName.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ');
+
+          extractedImages.push({
+            src: imgUrl,
+            alt: fileName,
+            caption: caption,
+            href: imgItem.href
+          });
+
+          console.log(`  ✅ 成功提取`);
+        } catch (err) {
+          console.warn('  ❌ 提取失败:', err.message);
+        }
+      }
+
+      console.log(`成功提取 ${extractedImages.length} 张图片`);
+      setImages(extractedImages);
+    } catch (err) {
+      console.error('提取图片失败:', err);
+    }
   }, []);
 
   // 当设置中的默认阅读模式改变时，更新当前阅读模式
@@ -868,6 +966,11 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           console.error('Failed to load TOC:', tocError);
         }
 
+        // 异步提取图片，不阻塞界面渲染
+        extractImages(book).catch(err => {
+          console.error('图片提取失败:', err);
+        });
+
         // 异步生成 locations，不阻塞界面渲染
         book.locations.generate(1024).then(() => {
           console.log('Locations已生成，总数:', book.locations.total);
@@ -1441,7 +1544,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         bookRef.current = null;
       }
     };
-  }, [fileData, fileId, flowMode]);
+  }, [fileData, fileId, flowMode, extractImages]);
 
   // 单独处理 initialCfi 变化，用于在同一文件内跳转到标注位置
   // （当文件已经打开，只是 CFI 变化时使用）
@@ -2161,12 +2264,31 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         onClose={() => setShowNavigationPanel(false)}
         toc={toc}
         annotations={annotations}
-        images={[]} // TODO: 实现图片提取功能
+        images={images}
         onTocItemClick={handleTocItemClick}
         onAnnotationClick={handleNavigationAnnotationClick}
         onImageClick={handleImageClick}
         onSearch={handleSearch}
       />
+
+      {/* 图片预览对话框 */}
+      {showImagePreview && previewImage && (
+        <div className="image-preview-overlay" onClick={() => setShowImagePreview(false)}>
+          <div className="image-preview-container" onClick={(e) => e.stopPropagation()}>
+            <div className="image-preview-header">
+              <span className="image-preview-caption">{previewImage.caption || '图片预览'}</span>
+              <div className="image-preview-close" onClick={() => setShowImagePreview(false)}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </div>
+            </div>
+            <div className="image-preview-content">
+              <img src={previewImage.src} alt={previewImage.alt || '图片'} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,9 +1,7 @@
 import { useState, useMemo } from 'react';
 import './ReaderNavigationPanel.css';
 
-// TODO：图片提取：从EPUB中提取所有图片并显示在图片标签页
 // TODO：搜索功能：实现全文搜索并高亮显示结果
-// TODO：图片预览：点击图片时显示大图预览
 const ReaderNavigationPanel = ({
   isOpen,
   onClose,
