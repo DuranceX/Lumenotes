@@ -1,17 +1,19 @@
 import { useState, useMemo } from 'react';
 import './ReaderNavigationPanel.css';
 
-// TODO：搜索功能：实现全文搜索并高亮显示结果
 const ReaderNavigationPanel = ({
   isOpen,
   onClose,
   toc = [],
   annotations = [],
   images = [],
+  searchResults = [],
+  isSearching = false,
   onTocItemClick,
   onAnnotationClick,
   onImageClick,
-  onSearch
+  onSearch,
+  onSearchResultClick
 }) => {
   const [activeTab, setActiveTab] = useState('toc'); // toc, annotations, images, search
   const [searchQuery, setSearchQuery] = useState('');
@@ -226,32 +228,102 @@ const ReaderNavigationPanel = ({
             placeholder="搜索书籍内容..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            disabled={isSearching}
           />
           <div
-            className="search-button"
+            className={`search-button ${isSearching ? 'searching' : ''}`}
             onClick={handleSearch}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            {isSearching ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="spinner">
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray="60"
+                  strokeDashoffset="30"
+                />
+              </svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="8"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M21 21l-4.35-4.35"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            )}
+          </div>
+        </form>
+
+        {/* 搜索结果列表 */}
+        {searchQuery && !isSearching && searchResults.length > 0 && (
+          <div className="search-results">
+            <div className="search-results-header">
+              <span className="search-results-count">找到 {searchResults.length} 个结果</span>
+            </div>
+            <div className="search-results-list">
+              {searchResults.map((result, index) => (
+                <div
+                  key={index}
+                  className="search-result-item"
+                  onClick={() => onSearchResultClick && onSearchResultClick(result)}
+                >
+                  <div className="search-result-chapter">{result.chapterTitle}</div>
+                  <div className="search-result-excerpt">
+                    {result.excerpt.substring(0, result.highlightStart)}
+                    <span className="search-result-highlight">
+                      {result.excerpt.substring(result.highlightStart, result.highlightEnd)}
+                    </span>
+                    {result.excerpt.substring(result.highlightEnd)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 空结果提示 */}
+        {searchQuery && !isSearching && searchResults.length === 0 && (
+          <div className="search-empty">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
               <circle
                 cx="11"
                 cy="11"
                 r="8"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 strokeLinecap="round"
               />
               <path
                 d="M21 21l-4.35-4.35"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 strokeLinecap="round"
               />
             </svg>
+            <p>未找到匹配的内容</p>
           </div>
-        </form>
-        <div className="search-hint">
-          <p>输入关键词搜索书籍内容</p>
-        </div>
+        )}
+
+        {/* 初始提示 */}
+        {!searchQuery && !isSearching && (
+          <div className="search-hint">
+            <p>输入关键词搜索书籍内容</p>
+          </div>
+        )}
       </div>
     );
   };

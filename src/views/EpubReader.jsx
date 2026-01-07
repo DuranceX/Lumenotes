@@ -102,6 +102,9 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [images, setImages] = useState([]); // 图片数据
   const [showImagePreview, setShowImagePreview] = useState(false); // 是否显示图片预览
   const [previewImage, setPreviewImage] = useState(null); // 当前预览的图片
+  const [searchResults, setSearchResults] = useState([]); // 搜索结果
+  const [isSearching, setIsSearching] = useState(false); // 是否正在搜索
+  const searchHighlightCfiRef = useRef(null); // 当前搜索高亮的 CFI
 
   // 使用外观设置 store
   const { appearance, saveAppearance } = useReaderAppearance();
@@ -163,6 +166,21 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   // 切换导航面板
   const toggleNavigationPanel = useCallback(() => {
     setShowNavigationPanel(prev => !prev);
+  }, []);
+
+  // 关闭导航面板并清除搜索高亮
+  const handleCloseNavigationPanel = useCallback(() => {
+    // 清除搜索高亮
+    if (renditionRef.current && searchHighlightCfiRef.current) {
+      try {
+        renditionRef.current.annotations.remove(searchHighlightCfiRef.current, 'highlight');
+        searchHighlightCfiRef.current = null;
+        console.log('已清除搜索高亮');
+      } catch (err) {
+        console.warn('清除搜索高亮失败:', err);
+      }
+    }
+    setShowNavigationPanel(false);
   }, []);
 
   // 处理TOC项点击
@@ -238,9 +256,141 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   }, []);
 
   // 处理搜索
-  const handleSearch = useCallback((query) => {
-    // TODO: 实现搜索功能
-    console.log('Search query:', query);
+  const handleSearch = useCallback(async (query) => {
+    if (!query || !bookRef.current) {
+      setSearchResults([]);
+      return;
+    }
+
+    setIsSearching(true);
+    console.log('开始搜索:', query);
+
+    try {
+      const results = [];
+      const spine = bookRef.current.spine;
+
+      console.log('spine.spineItems 数量:', spine.spineItems.length);
+
+      // 遍历所有章节进行搜索
+      for (const item of spine.spineItems) {
+        try {
+          // 使用 Section 的 load 方法加载章节内容并获取文本
+          await item.load(bookRef.current.load.bind(bookRef.current));
+
+          // 使用 item.find 方法查找匹配项，这会返回精确的 CFI Range
+          const searchResults = await item.find(query);
+
+          console.log(`章节 ${item.index} (${item.href}):`, searchResults.length, '个匹配');
+
+          // 处理每个搜索结果
+          for (const searchResult of searchResults) {
+            try {
+              // 提取摘录文本和上下文
+              const excerpt = searchResult.excerpt || '';
+
+              // 如果没有摘录，尝试从 cfi 范围提取文本
+              let context = excerpt;
+              if (!context && item.document) {
+                // 从文档中提取更多上下文
+                const range = searchResult.cfi ? item.contents.range(searchResult.cfi) : null;
+                if (range) {
+                  const startOffset = Math.max(0, range.startOffset - 50);
+                  const endOffset = Math.min(range.endContainer.textContent.length, range.endOffset + 50);
+                  const parentText = range.startContainer.textContent || range.endContainer.textContent || '';
+                  context = parentText.substring(startOffset, endOffset);
+
+                  if (startOffset > 0) context = '...' + context;
+                  if (endOffset < parentText.length) context = context + '...';
+                }
+              }
+
+              // 计算高亮位置
+              const lowerContext = context.toLowerCase();
+              const lowerQuery = query.toLowerCase();
+              const matchIndex = lowerContext.indexOf(lowerQuery);
+
+              let highlightStart = 0;
+              let highlightEnd = context.length;
+              if (matchIndex !== -1) {
+                highlightStart = matchIndex;
+                highlightEnd = matchIndex + query.length;
+              }
+
+              results.push({
+                cfi: searchResult.cfi, // 使用精确的 CFI Range
+                href: item.href,
+                excerpt: context || excerpt || query,
+                highlightStart,
+                highlightEnd,
+                chapter: item.index,
+                chapterTitle: item.href.split('/').pop().replace(/\.[^.]+$/, ''),
+                query: query // 保存查询词用于高亮
+              });
+            } catch (excerptErr) {
+              console.warn('处理搜索结果失败:', excerptErr);
+            }
+          }
+
+          // 卸载文档以释放内存
+          item.unload();
+        } catch (err) {
+          console.warn('搜索章节失败:', item.href, err);
+        }
+      }
+
+      console.log(`搜索完成，找到 ${results.length} 个结果`);
+      setSearchResults(results);
+    } catch (err) {
+      console.error('搜索失败:', err);
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  }, []);
+
+  // 处理搜索结果点击
+  const handleSearchResultClick = useCallback((result) => {
+    if (!renditionRef.current) return;
+
+    console.log('跳转到搜索结果:', result);
+
+    // 清除之前的搜索高亮
+    if (searchHighlightCfiRef.current) {
+      try {
+        renditionRef.current.annotations.remove(searchHighlightCfiRef.current, 'highlight');
+        searchHighlightCfiRef.current = null;
+      } catch (err) {
+        console.warn('清除之前的搜索高亮失败:', err);
+      }
+    }
+
+    // 使用 CFI 跳转到精确位置
+    const targetCfi = result.cfi || result.href;
+    renditionRef.current.display(targetCfi).then(() => {
+      // 跳转后添加高亮
+      if (result.cfi && result.query) {
+        try {
+          renditionRef.current.annotations.highlight(
+            result.cfi,
+            {},
+            (e) => {
+              console.log('点击搜索高亮:', e);
+            },
+            'search-highlight',
+            {
+              fill: 'rgba(255, 140, 0, 0.6)', // 亮橙色背景
+              'fill-opacity': '0.6',
+              'mix-blend-mode': 'multiply'
+            }
+          );
+          // 保存高亮的 CFI，用于之后清除
+          searchHighlightCfiRef.current = result.cfi;
+          console.log('已添加搜索高亮:', result.cfi);
+        } catch (err) {
+          console.warn('添加搜索高亮失败:', err);
+        }
+      }
+    });
   }, []);
 
   // 从 EPUB 中提取所有图片
@@ -2261,14 +2411,17 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       {/* 导航面板 */}
       <ReaderNavigationPanel
         isOpen={showNavigationPanel}
-        onClose={() => setShowNavigationPanel(false)}
+        onClose={handleCloseNavigationPanel}
         toc={toc}
         annotations={annotations}
         images={images}
+        searchResults={searchResults}
+        isSearching={isSearching}
         onTocItemClick={handleTocItemClick}
         onAnnotationClick={handleNavigationAnnotationClick}
         onImageClick={handleImageClick}
         onSearch={handleSearch}
+        onSearchResultClick={handleSearchResultClick}
       />
 
       {/* 图片预览对话框 */}
