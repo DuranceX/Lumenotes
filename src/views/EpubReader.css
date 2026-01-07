@@ -418,3 +418,47 @@ svg.epub-annotation > path {
   border-bottom: 2px dashed #666666;
   pointer-events: none;
 }
+
+/* 右侧导航触发按钮 */
+.navigation-trigger-button {
+  position: fixed;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--bg-primary);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-primary);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 900;
+  opacity: 0.6;
+}
+
+.navigation-trigger-button:hover {
+  opacity: 1;
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  transform: translateY(-50%) scale(1.05);
+  box-shadow: var(--shadow-lg);
+}
+
+.navigation-trigger-button:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+@media (max-width: 768px) {
+  .navigation-trigger-button {
+    right: 12px;
+    width: 36px;
+    height: 36px;
+  }
+}

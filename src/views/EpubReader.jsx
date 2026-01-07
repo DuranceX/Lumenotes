@@ -6,6 +6,7 @@ import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../constants/colo
 import NoteDialog from '../components/dialogs/NoteDialog';
 import Toast from '../components/ui/Toast';
 import ReaderAppearanceDialog from '../components/dialogs/ReaderAppearanceDialog';
+import ReaderNavigationPanel from '../components/ui/ReaderNavigationPanel';
 import { useReaderAppearance } from '../store/useReaderAppearance';
 import './EpubReader.css';
 
@@ -20,6 +21,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const bookRef = useRef(null);
   const annotationsRef = useRef([]); // 使用 ref 避免重新加载
   const initialCfiRef = useRef(initialCfi); // 使用 ref 存储 initialCfi,避免依赖链
+  const isNavigatingRef = useRef(false); // 标识是否正在主动导航（用于禁用滚动修正）
 
   // 从设置中获取颜色配置，如果没有则使用默认值
   const highlightColors = settings.highlightColors || HIGHLIGHT_COLORS;
@@ -95,6 +97,8 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [showToast, setShowToast] = useState(false); // 是否显示 Toast 提示
   const [toastMessage, setToastMessage] = useState(''); // Toast 消息内容
   const [showAppearanceDialog, setShowAppearanceDialog] = useState(false); // 是否显示外观设置对话框
+  const [showNavigationPanel, setShowNavigationPanel] = useState(false); // 是否显示导航面板
+  const [toc, setToc] = useState([]); // 目录数据
 
   // 使用外观设置 store
   const { appearance, saveAppearance } = useReaderAppearance();
@@ -151,6 +155,93 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   // 切换浮动菜单
   const toggleFloatingMenu = useCallback(() => {
     setShowFloatingMenu(prev => !prev);
+  }, []);
+
+  // 切换导航面板
+  const toggleNavigationPanel = useCallback(() => {
+    setShowNavigationPanel(prev => !prev);
+  }, []);
+
+  // 处理TOC项点击
+  const handleTocItemClick = useCallback((item) => {
+    if (!renditionRef.current || !item.href) return;
+
+    renditionRef.current.display(item.href).then(() => {
+      setShowNavigationPanel(false);
+    });
+  }, []);
+
+  // 处理标注点击（跳转到标注位置）
+  const handleNavigationAnnotationClick = useCallback((annotation) => {
+    console.log('Navigation annotation clicked:', annotation);
+
+    if (!renditionRef.current) {
+      console.warn('renditionRef is null');
+      return;
+    }
+
+    if (!annotation.cfiRange) {
+      console.warn('annotation.cfiRange is missing:', annotation);
+      return;
+    }
+
+    // 关闭面板
+    setShowNavigationPanel(false);
+
+    // 设置导航标志，禁用滚动修正
+    isNavigatingRef.current = true;
+    console.log('🔒 禁用滚动修正, isNavigatingRef.current =', isNavigatingRef.current);
+
+    // 从 CFI range 中提取基础 CFI
+    let cfiBase = annotation.cfiRange;
+    if (annotation.cfiRange.includes(',')) {
+      const match = annotation.cfiRange.match(/epubcfi\(([^)]+)\)/);
+      if (match) {
+        const parts = match[1].split(',');
+        cfiBase = `epubcfi(${parts[0]})`;
+      }
+    }
+
+    console.log('Displaying cfiRange:', cfiBase);
+    renditionRef.current.display(cfiBase).then(() => {
+      console.log('Successfully navigated to annotation');
+
+      // 滚动模式下，等待渲染完成后直接滚动容器
+      if (flowMode === 'scrolled') {
+        setTimeout(() => {
+          // 直接滚动到目标章节的顶部即可，不需要精确定位（避免CFI range错误）
+          console.log('Navigation complete, 等待内容稳定...');
+
+          // 延迟恢复滚动修正
+          setTimeout(() => {
+            isNavigatingRef.current = false;
+            console.log('🔓 恢复滚动修正, isNavigatingRef.current =', isNavigatingRef.current);
+          }, 1500);
+        }, 300);
+      } else {
+        // paginated模式立即恢复
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+          console.log('🔓 恢复滚动修正, isNavigatingRef.current =', isNavigatingRef.current);
+        }, 500);
+      }
+    }).catch(err => {
+      console.error('Failed to navigate to annotation:', err);
+      isNavigatingRef.current = false;
+      console.log('🔓 恢复滚动修正(错误), isNavigatingRef.current =', isNavigatingRef.current);
+    });
+  }, [flowMode]);
+
+  // 处理图片点击（暂时只关闭面板）
+  const handleImageClick = useCallback((image) => {
+    // TODO: 实现图片预览功能
+    console.log('Image clicked:', image);
+  }, []);
+
+  // 处理搜索
+  const handleSearch = useCallback((query) => {
+    // TODO: 实现搜索功能
+    console.log('Search query:', query);
   }, []);
 
   // 当设置中的默认阅读模式改变时，更新当前阅读模式
@@ -766,6 +857,17 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         await book.ready;
         console.log('Book已准备好');
 
+        // 加载目录
+        try {
+          const navigation = await book.loaded.navigation;
+          if (navigation && navigation.toc) {
+            setToc(navigation.toc);
+            console.log('TOC loaded:', navigation.toc);
+          }
+        } catch (tocError) {
+          console.error('Failed to load TOC:', tocError);
+        }
+
         // 异步生成 locations，不阻塞界面渲染
         book.locations.generate(1024).then(() => {
           console.log('Locations已生成，总数:', book.locations.total);
@@ -1089,10 +1191,11 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                   // 条件1: scrollTop偏差超过200px
                   // 条件2: 高度增量较大(>100px),说明是内容增加而非宽度调整
                   // 条件3: 有新章节加载(通过rendered事件更新的标志)
-                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value;
+                  // 条件4: 不是正在主动导航
+                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value && !isNavigatingRef.current;
 
                   if (shouldCorrect) {
-                    console.log(`⚠️ 检测到异常跳转! 期望scrollTop=${expectedScrollTop}, 实际=${currentTop}, 偏差=${scrollTopError}px`);
+                    console.log(`⚠️ 检测到异常跳转! 期望scrollTop=${expectedScrollTop}, 实际=${currentTop}, 偏差=${scrollTopError}px, isNavigating=${isNavigatingRef.current}`);
 
                     // 立即修正
                     viewerElement.scrollTop = expectedScrollTop;
@@ -1106,6 +1209,11 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                     };
                     isNewSectionLoadedRef.value = false; // 重置标志
                   } else {
+                    // 如果偏差较大但因为导航标志而跳过修正，记录日志
+                    if (scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value && isNavigatingRef.current) {
+                      console.log(`⏭️ 跳过修正（导航中）: 偏差=${scrollTopError}px, isNavigating=${isNavigatingRef.current}`);
+                    }
+
                     // 正常更新状态
                     lastScrollState = {
                       height: currentHeight,
@@ -2028,6 +2136,37 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           onCancel={() => setShowAppearanceDialog(false)}
         />
       )}
+
+      {/* 右侧浮动触发按钮 */}
+      {!loading && (
+        <div
+          className="navigation-trigger-button"
+          onClick={toggleNavigationPanel}
+          title="目录与标注"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M3 7h18M3 12h18M3 17h18"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+      )}
+
+      {/* 导航面板 */}
+      <ReaderNavigationPanel
+        isOpen={showNavigationPanel}
+        onClose={() => setShowNavigationPanel(false)}
+        toc={toc}
+        annotations={annotations}
+        images={[]} // TODO: 实现图片提取功能
+        onTocItemClick={handleTocItemClick}
+        onAnnotationClick={handleNavigationAnnotationClick}
+        onImageClick={handleImageClick}
+        onSearch={handleSearch}
+      />
     </div>
   );
 };
