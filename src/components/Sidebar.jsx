@@ -481,13 +481,13 @@ const Sidebar = ({
       {/* 空间头部 */}
       <div className="sidebar-space-header">
             <button className="space-button">
-              <div className="space-avatar">
+              {/* <div className="space-avatar">
                 {libraryIcon ? (
                   <img src={libraryIcon} alt="库图标" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   <span>📚</span>
                 )}
-              </div>
+              </div> */}
               <div className="space-name">{libraryName}</div>
             </button>
           </div>

@@ -60,6 +60,6 @@
 
 .context-menu-divider {
   height: 1px;
-  background-color: var(--text-secondary);
+  background-color: var(--text-tertiary);
   margin: 4px 0;
 }

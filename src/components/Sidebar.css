@@ -40,7 +40,7 @@
 /* 折叠按钮容器 */
 .sidebar-collapse-btn-wrapper {
   position: absolute;
-  top: 12px;
+  top: 9px;
   right: 8px;
   z-index: 1000;
   transform: translateX(0);
