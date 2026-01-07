@@ -116,6 +116,7 @@ const AnnotationsView = ({ annotations, items, onAnnotationClick, onDeleteAnnota
         </div>
 
         {/* 过滤和排序控件 */}
+        {/* TODO: 既有标注样式又有注释应该在两个筛选中都展示 */}
         <div className="header-controls">
           <div className="filter-group">
             <label>类型:</label>

@@ -5,6 +5,8 @@ import annotationDB from '../utils/annotationDB';
 import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../constants/colors';
 import NoteDialog from '../components/dialogs/NoteDialog';
 import Toast from '../components/ui/Toast';
+import ReaderAppearanceDialog from '../components/dialogs/ReaderAppearanceDialog';
+import { useReaderAppearance } from '../store/useReaderAppearance';
 import './EpubReader.css';
 
 // 配置 epubjs 使用 JSZip
@@ -92,6 +94,18 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [showFloatingMenu, setShowFloatingMenu] = useState(false); // 是否显示浮动菜单
   const [showToast, setShowToast] = useState(false); // 是否显示 Toast 提示
   const [toastMessage, setToastMessage] = useState(''); // Toast 消息内容
+  const [showAppearanceDialog, setShowAppearanceDialog] = useState(false); // 是否显示外观设置对话框
+
+  // 使用外观设置 store
+  const { appearance, saveAppearance } = useReaderAppearance();
+
+  // 使用 ref 存储 appearance，确保滚动监控逻辑能访问最新的状态
+  const appearanceRef = useRef(appearance);
+
+  // 同步更新 appearanceRef
+  useEffect(() => {
+    appearanceRef.current = appearance;
+  }, [appearance]);
 
   // 添加书签处理函数
   const handleAddBookmark = useCallback(() => {
@@ -793,7 +807,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         const rendition = book.renderTo(container, {
           width: finalWidth,
           height: flowMode === 'scrolled' ? '100%' : finalHeight,
-          spread: 'none',
+          spread: appearanceRef.current.viewMode === 'double' ? 'auto' : 'none',
           flow: flowMode === 'scrolled' ? 'scrolled-doc' : 'paginated',
           manager: flowMode === 'scrolled' ? 'continuous' : 'default',
           allowScriptedContent: true
@@ -863,8 +877,104 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         rendition.on('rendered', (section) => {
           console.log('Page rendered, section:', section?.href, 'flowMode:', flowMode);
 
-          // 注入自定义样式到 iframe
-          const contents = rendition.getContents()[0];
+          // 应用外观设置到所有已渲染的 iframe（使用 ref 获取最新的 appearance）
+          const isLightMode = appearanceRef.current.preset === 'light';
+
+          // 亮色模式：不注入任何自定义样式，保持书籍原始样式
+          if (!isLightMode) {
+            const allContents = rendition.getContents();
+            allContents.forEach(contents => {
+              if (contents && contents.document) {
+                const doc = contents.document;
+                const body = doc.body;
+                if (body) {
+                  // 应用基础样式到 body
+                  body.style.backgroundColor = appearanceRef.current.backgroundColor;
+
+                  // 创建或更新样式标签，使用 !important 确保优先级
+                  let styleTag = doc.getElementById('reader-custom-styles');
+                  if (!styleTag) {
+                    styleTag = doc.createElement('style');
+                    styleTag.id = 'reader-custom-styles';
+                    doc.head.appendChild(styleTag);
+                  }
+
+                  // 动态获取特殊类的原始背景色并计算调整后的颜色
+                  const baseColor = appearanceRef.current.backgroundColor;
+
+                  // 辅助函数：将十六进制颜色转换为 RGB
+                  const hexToRgb = (hex) => {
+                    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+                    return result ? {
+                      r: parseInt(result[1], 16),
+                      g: parseInt(result[2], 16),
+                      b: parseInt(result[3], 16)
+                    } : null;
+                  };
+
+                  // 辅助函数：调整颜色亮度（factor: 0-1 变暗，>1 变亮）
+                  const adjustBrightness = (hex, factor) => {
+                    const rgb = hexToRgb(hex);
+                    if (!rgb) return hex;
+
+                    const adjust = (value) => {
+                      const adjusted = Math.round(value * factor);
+                      return Math.max(0, Math.min(255, adjusted));
+                    };
+
+                    const r = adjust(rgb.r);
+                    const g = adjust(rgb.g);
+                    const b = adjust(rgb.b);
+
+                    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+                  };
+
+                  // 根据基础背景色生成不同层次的背景色
+                  // 深色模式通常需要加亮，浅色/护眼模式需要加深
+                  const isDarkTheme = appearanceRef.current.preset === 'dark';
+                  const bgLevel1 = isDarkTheme ? adjustBrightness(baseColor, 1.2) : adjustBrightness(baseColor, 0.95);
+                  const bgLevel2 = isDarkTheme ? adjustBrightness(baseColor, 1.4) : adjustBrightness(baseColor, 0.90);
+                  const bgLevel3 = isDarkTheme ? adjustBrightness(baseColor, 1.6) : adjustBrightness(baseColor, 0.85);
+
+                  // 注入自定义样式
+                  styleTag.textContent = `
+                    /* 设置 body 的背景色和默认文字颜色 */
+                    body {
+                      background-color: ${baseColor} !important;
+                      color: ${appearanceRef.current.textColor} !important;
+                    }
+
+                    /* 为特殊类设置不同层次的背景色，保持层次感 */
+                    .bjcolor, [class*="bg-color"] {
+                      background-color: ${bgLevel1} !important;
+                    }
+                    .bjcolor1 {
+                      background-color: ${bgLevel2} !important;
+                    }
+                    .bjcolor2, .bjcolor3 {
+                      background-color: ${bgLevel3} !important;
+                    }
+                  `;
+                }
+              }
+            });
+          } else {
+            // 亮色模式：移除之前可能注入的自定义样式
+            const allContents = rendition.getContents();
+            allContents.forEach(contents => {
+              if (contents && contents.document) {
+                const doc = contents.document;
+                const styleTag = doc.getElementById('reader-custom-styles');
+                if (styleTag) {
+                  styleTag.remove();
+                }
+                // 清除 body 的背景色样式
+                if (doc.body) {
+                  doc.body.style.backgroundColor = '';
+                }
+              }
+            });
+          }
 
           // 在滚动模式下设置滚动位置监控
           if (flowMode === 'scrolled' && contents && contents.document) {
@@ -1331,6 +1441,110 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     }, 100);
   }, [highlightColors, underlineColor, noteColor, loading]);
 
+  // 监听外观设置变化，应用新样式
+  useEffect(() => {
+    if (!renditionRef.current || loading) return;
+
+    console.log('Appearance changed, applying new styles...');
+
+    const isLightMode = appearance.preset === 'light';
+    const allContents = renditionRef.current.getContents();
+
+    // 亮色模式：移除自定义样式，恢复原始样式
+    if (isLightMode) {
+      allContents.forEach(contents => {
+        if (contents && contents.document) {
+          const doc = contents.document;
+          const styleTag = doc.getElementById('reader-custom-styles');
+          if (styleTag) {
+            styleTag.remove();
+          }
+          // 清除 body 的背景色样式
+          if (doc.body) {
+            doc.body.style.backgroundColor = '';
+          }
+        }
+      });
+    } else {
+      // 非亮色模式：应用自定义样式
+      allContents.forEach(contents => {
+        if (contents && contents.document) {
+          const doc = contents.document;
+          const body = doc.body;
+          if (body) {
+            // 应用基础样式到 body
+            body.style.backgroundColor = appearance.backgroundColor;
+
+            // 创建或更新样式标签
+            let styleTag = doc.getElementById('reader-custom-styles');
+            if (!styleTag) {
+              styleTag = doc.createElement('style');
+              styleTag.id = 'reader-custom-styles';
+              doc.head.appendChild(styleTag);
+            }
+
+            // 动态获取特殊类的原始背景色并计算调整后的颜色
+            const baseColor = appearance.backgroundColor;
+
+            // 辅助函数：将十六进制颜色转换为 RGB
+            const hexToRgb = (hex) => {
+              const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+              return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+              } : null;
+            };
+
+            // 辅助函数：调整颜色亮度（factor: 0-1 变暗，>1 变亮）
+            const adjustBrightness = (hex, factor) => {
+              const rgb = hexToRgb(hex);
+              if (!rgb) return hex;
+
+              const adjust = (value) => {
+                const adjusted = Math.round(value * factor);
+                return Math.max(0, Math.min(255, adjusted));
+              };
+
+              const r = adjust(rgb.r);
+              const g = adjust(rgb.g);
+              const b = adjust(rgb.b);
+
+              return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+            };
+
+            // 根据基础背景色生成不同层次的背景色
+            // 深色模式通常需要加亮，浅色/护眼模式需要加深
+            const isDarkTheme = appearance.preset === 'dark';
+            const bgLevel1 = isDarkTheme ? adjustBrightness(baseColor, 1.2) : adjustBrightness(baseColor, 0.95);
+            const bgLevel2 = isDarkTheme ? adjustBrightness(baseColor, 1.4) : adjustBrightness(baseColor, 0.90);
+            const bgLevel3 = isDarkTheme ? adjustBrightness(baseColor, 1.6) : adjustBrightness(baseColor, 0.85);
+
+            // 注入自定义样式
+            styleTag.textContent = `
+              /* 设置 body 的背景色和默认文字颜色 */
+              body {
+                background-color: ${baseColor} !important;
+                color: ${appearance.textColor} !important;
+              }
+
+              /* 为特殊类设置不同层次的背景色，保持层次感 */
+              .bjcolor, [class*="bg-color"] {
+                background-color: ${bgLevel1} !important;
+              }
+              .bjcolor1 {
+                background-color: ${bgLevel2} !important;
+              }
+              .bjcolor2, .bjcolor3 {
+                background-color: ${bgLevel3} !important;
+              }
+            `;
+          }
+        }
+      });
+    }
+  }, [appearance, loading]);
+
   // 点击其他地方隐藏工具栏和浮动菜单
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -1460,6 +1674,18 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                 />
               </svg>
               <span>添加书签</span>
+            </div>
+            <div className="floating-menu-item" onClick={() => { setShowAppearanceDialog(true); setShowFloatingMenu(false); }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2a10 10 0 0 0-9.95 9h11.64L9.74 7.05a1 1 0 0 1 1.41-1.41l5.66 5.65a1 1 0 0 1 0 1.42l-5.66 5.65a1 1 0 0 1-1.41 0 1 1 0 0 1 0-1.41L13.69 13H2.05A10 10 0 1 0 12 2z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>外观设置</span>
             </div>
           </div>
         )}
@@ -1616,6 +1842,18 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         <Toast
           message={toastMessage}
           onClose={() => setShowToast(false)}
+        />
+      )}
+
+      {/* 外观设置对话框 */}
+      {showAppearanceDialog && (
+        <ReaderAppearanceDialog
+          appearance={appearance}
+          onSave={(newAppearance) => {
+            saveAppearance(newAppearance);
+            setShowAppearanceDialog(false);
+          }}
+          onCancel={() => setShowAppearanceDialog(false)}
         />
       )}
     </div>
