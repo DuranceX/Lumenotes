@@ -2,8 +2,6 @@ import { useState, useMemo } from 'react';
 import './ReaderNavigationPanel.css';
 
 const ReaderNavigationPanel = ({
-  isOpen,
-  onClose,
   toc = [],
   annotations = [],
   images = [],
@@ -13,10 +11,20 @@ const ReaderNavigationPanel = ({
   onAnnotationClick,
   onImageClick,
   onSearch,
-  onSearchResultClick
+  onSearchResultClick,
+  onTabChange
 }) => {
   const [activeTab, setActiveTab] = useState('toc'); // toc, annotations, images, search
   const [searchQuery, setSearchQuery] = useState('');
+
+  // 处理标签页切换
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    // 如果切换到非搜索标签页，通知父组件清除搜索高亮
+    if (tab !== 'search' && onTabChange) {
+      onTabChange(tab);
+    }
+  };
 
   // 处理搜索
   const handleSearch = (e) => {
@@ -329,17 +337,12 @@ const ReaderNavigationPanel = ({
   };
 
   return (
-    <>
-      {/* 背景遮罩 */}
-      {isOpen && <div className="panel-overlay" onClick={onClose}></div>}
-
-      {/* 浮动面板 */}
-      <div className={`reader-navigation-panel ${isOpen ? 'open' : ''}`}>
+    <div className="reader-navigation-panel">
         {/* 顶部标签栏 */}
         <div className="panel-tabs">
           <div
             className={`panel-tab ${activeTab === 'toc' ? 'active' : ''}`}
-            onClick={() => setActiveTab('toc')}
+            onClick={() => handleTabChange('toc')}
             title="目录"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
@@ -353,7 +356,7 @@ const ReaderNavigationPanel = ({
           </div>
           <div
             className={`panel-tab ${activeTab === 'annotations' ? 'active' : ''}`}
-            onClick={() => setActiveTab('annotations')}
+            onClick={() => handleTabChange('annotations')}
             title="标注"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
@@ -373,7 +376,7 @@ const ReaderNavigationPanel = ({
           </div>
           <div
             className={`panel-tab ${activeTab === 'images' ? 'active' : ''}`}
-            onClick={() => setActiveTab('images')}
+            onClick={() => handleTabChange('images')}
             title="图片"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
@@ -397,7 +400,7 @@ const ReaderNavigationPanel = ({
           </div>
           <div
             className={`panel-tab ${activeTab === 'search' ? 'active' : ''}`}
-            onClick={() => setActiveTab('search')}
+            onClick={() => handleTabChange('search')}
             title="搜索"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
@@ -427,7 +430,6 @@ const ReaderNavigationPanel = ({
           {activeTab === 'search' && renderSearchContent()}
         </div>
       </div>
-    </>
   );
 };
 

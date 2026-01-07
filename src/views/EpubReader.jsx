@@ -23,6 +23,9 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const annotationsRef = useRef([]); // 使用 ref 避免重新加载
   const initialCfiRef = useRef(initialCfi); // 使用 ref 存储 initialCfi,避免依赖链
   const isNavigatingRef = useRef(false); // 标识是否正在主动导航（用于禁用滚动修正）
+  const relocatedCountRef = useRef(0); // 追踪修正后的relocated事件数量
+  const lastCfiRef = useRef(null); // 追踪上一次的CFI位置，用于判断是否真正发生了位置变化
+  const savedCfiBeforeCorrectionRef = useRef(null); // 保存修正前的CFI，用于在修正期间保持正确的进度
 
   // 从设置中获取颜色配置，如果没有则使用默认值
   const highlightColors = settings.highlightColors || HIGHLIGHT_COLORS;
@@ -102,8 +105,6 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [showNavigationPanel, setShowNavigationPanel] = useState(false); // 是否显示导航面板
   const [toc, setToc] = useState([]); // 目录数据
   const [images, setImages] = useState([]); // 图片数据
-  const [showImagePreview, setShowImagePreview] = useState(false); // 是否显示图片预览
-  const [previewImage, setPreviewImage] = useState(null); // 当前预览的图片
   const [searchResults, setSearchResults] = useState([]); // 搜索结果
   const [isSearching, setIsSearching] = useState(false); // 是否正在搜索
   const searchHighlightCfiRef = useRef(null); // 当前搜索高亮的 CFI
@@ -165,38 +166,68 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     // 如果外观面板正在显示，关闭外观面板
     if (showAppearancePanel) {
       setShowAppearancePanel(false);
+    } else if (showNavigationPanel) {
+      // 如果导航面板正在显示，关闭导航面板并清除搜索高亮
+      if (renditionRef.current && searchHighlightCfiRef.current) {
+        try {
+          renditionRef.current.annotations.remove(searchHighlightCfiRef.current, 'highlight');
+          searchHighlightCfiRef.current = null;
+          console.log('已清除搜索高亮');
+        } catch (err) {
+          console.warn('清除搜索高亮失败:', err);
+        }
+      }
+      setShowNavigationPanel(false);
     } else {
       // 否则切换菜单
       setShowFloatingMenu(prev => !prev);
     }
-  }, [showAppearancePanel]);
+  }, [showAppearancePanel, showNavigationPanel]);
 
-  // 切换导航面板
-  const toggleNavigationPanel = useCallback(() => {
-    setShowNavigationPanel(prev => !prev);
-  }, []);
-
-  // 关闭导航面板并清除搜索高亮
-  const handleCloseNavigationPanel = useCallback(() => {
-    // 清除搜索高亮
-    if (renditionRef.current && searchHighlightCfiRef.current) {
+  // 处理导航面板标签切换
+  const handleNavigationTabChange = useCallback((tab) => {
+    // 如果切换到非搜索标签页，清除搜索高亮
+    if (tab !== 'search' && renditionRef.current && searchHighlightCfiRef.current) {
       try {
         renditionRef.current.annotations.remove(searchHighlightCfiRef.current, 'highlight');
         searchHighlightCfiRef.current = null;
-        console.log('已清除搜索高亮');
+        console.log('已清除搜索高亮 (标签切换)');
       } catch (err) {
         console.warn('清除搜索高亮失败:', err);
       }
     }
-    setShowNavigationPanel(false);
   }, []);
 
   // 处理TOC项点击
   const handleTocItemClick = useCallback((item) => {
     if (!renditionRef.current || !item.href) return;
 
-    renditionRef.current.display(item.href);
-  }, []);
+    // 设置导航标志，禁用滚动修正
+    isNavigatingRef.current = true;
+    console.log('🔒 禁用滚动修正(目录), isNavigatingRef.current =', isNavigatingRef.current);
+
+    renditionRef.current.display(item.href).then(() => {
+      console.log('Successfully navigated to TOC item');
+
+      // 滚动模式下，延迟恢复滚动修正
+      if (flowMode === 'scrolled') {
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+          console.log('🔓 恢复滚动修正(目录), isNavigatingRef.current =', isNavigatingRef.current);
+        }, 1500);
+      } else {
+        // paginated模式立即恢复
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+          console.log('🔓 恢复滚动修正(目录), isNavigatingRef.current =', isNavigatingRef.current);
+        }, 500);
+      }
+    }).catch(err => {
+      console.error('Failed to navigate to TOC item:', err);
+      isNavigatingRef.current = false;
+      console.log('🔓 恢复滚动修正(目录-错误), isNavigatingRef.current =', isNavigatingRef.current);
+    });
+  }, [flowMode]);
 
   // 处理标注点击（跳转到标注位置）
   const handleNavigationAnnotationClick = useCallback((annotation) => {
@@ -256,12 +287,42 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     });
   }, [flowMode]);
 
-  // 处理图片点击 - 显示大图预览
+  // 处理图片点击 - 跳转到图片位置
   const handleImageClick = useCallback((image) => {
     console.log('Image clicked:', image);
-    setPreviewImage(image);
-    setShowImagePreview(true);
-  }, []);
+    if (!renditionRef.current) return;
+
+    // 优先使用 CFI 进行精确跳转，如果没有 CFI 则使用章节 href
+    const target = image.cfi || image.href;
+    if (!target) return;
+
+    // 设置导航标志，禁用滚动修正
+    isNavigatingRef.current = true;
+    console.log('🔒 禁用滚动修正(图片), isNavigatingRef.current =', isNavigatingRef.current);
+
+    console.log('Navigating to:', target);
+    renditionRef.current.display(target).then(() => {
+      console.log('Successfully navigated to image');
+
+      // 滚动模式下，延迟恢复滚动修正
+      if (flowMode === 'scrolled') {
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+          console.log('🔓 恢复滚动修正(图片), isNavigatingRef.current =', isNavigatingRef.current);
+        }, 1500);
+      } else {
+        // paginated模式立即恢复
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+          console.log('🔓 恢复滚动修正(图片), isNavigatingRef.current =', isNavigatingRef.current);
+        }, 500);
+      }
+    }).catch(err => {
+      console.error('Failed to navigate to image:', err);
+      isNavigatingRef.current = false;
+      console.log('🔓 恢复滚动修正(图片-错误), isNavigatingRef.current =', isNavigatingRef.current);
+    });
+  }, [flowMode]);
 
   // 处理搜索
   const handleSearch = useCallback(async (query) => {
@@ -324,6 +385,39 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                 highlightEnd = matchIndex + query.length;
               }
 
+              // 从 TOC 中查找对应的章节标题
+              let chapterTitle = item.href.split('/').pop().replace(/\.[^.]+$/, '');
+
+              // 尝试从 TOC 中找到匹配的章节
+              const findTocTitle = (tocItems, href) => {
+                for (const tocItem of tocItems) {
+                  if (tocItem.href) {
+                    // 移除 TOC href 中的锚点部分
+                    const tocHref = tocItem.href.split('#')[0];
+                    const itemHref = href.split('#')[0];
+
+                    // 比较基础路径，支持不同的匹配方式
+                    if (tocHref === itemHref ||
+                        itemHref.endsWith('/' + tocHref) ||
+                        tocHref.endsWith('/' + itemHref) ||
+                        itemHref.includes(tocHref)) {
+                      return tocItem.label;
+                    }
+                  }
+                  // 递归搜索子项
+                  if (tocItem.subitems && tocItem.subitems.length > 0) {
+                    const found = findTocTitle(tocItem.subitems, href);
+                    if (found) return found;
+                  }
+                }
+                return null;
+              };
+
+              const tocTitle = findTocTitle(toc, item.href);
+              if (tocTitle) {
+                chapterTitle = tocTitle;
+              }
+
               results.push({
                 cfi: searchResult.cfi, // 使用精确的 CFI Range
                 href: item.href,
@@ -331,7 +425,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                 highlightStart,
                 highlightEnd,
                 chapter: item.index,
-                chapterTitle: item.href.split('/').pop().replace(/\.[^.]+$/, ''),
+                chapterTitle,
                 query: query // 保存查询词用于高亮
               });
             } catch (excerptErr) {
@@ -362,6 +456,10 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
 
     console.log('跳转到搜索结果:', result);
 
+    // 设置导航标志，禁用滚动修正
+    isNavigatingRef.current = true;
+    console.log('🔒 禁用滚动修正(搜索), isNavigatingRef.current =', isNavigatingRef.current);
+
     // 清除之前的搜索高亮
     if (searchHighlightCfiRef.current) {
       try {
@@ -375,6 +473,8 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     // 使用 CFI 跳转到精确位置
     const targetCfi = result.cfi || result.href;
     renditionRef.current.display(targetCfi).then(() => {
+      console.log('Successfully navigated to search result');
+
       // 跳转后添加高亮
       if (result.cfi && result.query) {
         try {
@@ -398,8 +498,26 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           console.warn('添加搜索高亮失败:', err);
         }
       }
+
+      // 滚动模式下，延迟恢复滚动修正
+      if (flowMode === 'scrolled') {
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+          console.log('🔓 恢复滚动修正(搜索), isNavigatingRef.current =', isNavigatingRef.current);
+        }, 1500);
+      } else {
+        // paginated模式立即恢复
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+          console.log('🔓 恢复滚动修正(搜索), isNavigatingRef.current =', isNavigatingRef.current);
+        }, 500);
+      }
+    }).catch(err => {
+      console.error('Failed to navigate to search result:', err);
+      isNavigatingRef.current = false;
+      console.log('🔓 恢复滚动修正(搜索-错误), isNavigatingRef.current =', isNavigatingRef.current);
     });
-  }, []);
+  }, [flowMode]);
 
   // 从 EPUB 中提取所有图片
   const extractImages = useCallback(async (book) => {
@@ -434,6 +552,79 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       });
 
       console.log(`在 manifest 中找到 ${imageItems.length} 个图片资源`);
+
+      // 遍历所有章节，查找包含图片的章节，并生成 CFI
+      const spine = book.spine;
+      const imageToDataMap = new Map(); // 图片文件名 -> { href, cfi }
+
+      for (const item of spine.spineItems) {
+        try {
+          await item.load(book.load.bind(book));
+
+          if (item.document) {
+            const images = item.document.querySelectorAll('img');
+            images.forEach((img, index) => {
+              const src = img.getAttribute('src');
+              if (src) {
+                // 提取图片文件名
+                const imgFileName = src.split('/').pop();
+
+                try {
+                  // 尝试多种方法生成 CFI
+                  let cfi = null;
+
+                  // 方法1: 使用 cfiFromElement (如果可用)
+                  if (typeof item.cfiFromElement === 'function') {
+                    cfi = item.cfiFromElement(img);
+                    console.log(`图片 ${imgFileName} CFI (方法1-cfiFromElement):`, cfi);
+                  }
+
+                  // 方法2: 使用 range
+                  if (!cfi) {
+                    const range = item.document.createRange();
+                    range.selectNode(img);
+                    cfi = item.cfiFromRange(range);
+                    console.log(`图片 ${imgFileName} CFI (方法2-cfiFromRange):`, cfi);
+                  }
+
+                  // 构建完整的 CFI (包含 spine 位置)
+                  if (cfi && book.spine) {
+                    const spineIndex = book.spine.spineItems.indexOf(item);
+                    if (spineIndex !== -1) {
+                      // 如果 CFI 不包含完整路径，添加 spine 索引
+                      if (!cfi.startsWith('epubcfi(/6/')) {
+                        const fullCfi = `epubcfi(/6/${(spineIndex + 1) * 2}!${cfi.replace('epubcfi(', '').replace(')', '')})`;
+                        console.log(`图片 ${imgFileName} 完整 CFI:`, fullCfi);
+                        cfi = fullCfi;
+                      }
+                    }
+                  }
+
+                  imageToDataMap.set(imgFileName, {
+                    href: item.href,
+                    cfi: cfi
+                  });
+
+                  console.log(`✅ 图片 ${imgFileName} 映射完成 - href: ${item.href}, cfi: ${cfi}`);
+                } catch (cfiErr) {
+                  console.warn(`生成图片 ${imgFileName} 的 CFI 失败:`, cfiErr);
+                  // 如果 CFI 生成失败，至少保存章节 href
+                  imageToDataMap.set(imgFileName, {
+                    href: item.href,
+                    cfi: null
+                  });
+                }
+              }
+            });
+          }
+
+          item.unload();
+        } catch (err) {
+          console.warn('加载章节失败:', item.href, err);
+        }
+      }
+
+      console.log('图片到位置的映射:', imageToDataMap);
 
       // 提取每个图片
       for (const imgItem of imageItems) {
@@ -480,14 +671,20 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           const imgUrl = URL.createObjectURL(blob);
           const caption = fileName.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ');
 
+          // 查找包含此图片的章节和 CFI
+          const imageData = imageToDataMap.get(fileName);
+          const chapterHref = imageData?.href || imgItem.href;
+          const imageCfi = imageData?.cfi;
+
           extractedImages.push({
             src: imgUrl,
             alt: fileName,
             caption: caption,
-            href: imgItem.href
+            href: chapterHref, // 章节 href（作为后备）
+            cfi: imageCfi // 图片的精确 CFI 位置
           });
 
-          console.log(`  ✅ 成功提取`);
+          console.log(`  ✅ 成功提取，章节: ${chapterHref}, CFI: ${imageCfi || '无'}`);
         } catch (err) {
           console.warn('  ❌ 提取失败:', err.message);
         }
@@ -1444,23 +1641,57 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                   console.log(`📏 容器高度增加: ${heightDiff}px, scrollTop从${lastScrollState.top}变为${currentTop}(增量${scrollTopDiff}px), 时间差${timeDiff}ms`);
 
                   // 检查是否发生了异常跳转
-                  // 只有在加载新章节时才进行跳转检测和修正
-                  // 宽度变化导致的高度变化不应该修正scrollTop
+                  // 只有在向上滚动（新章节在前面插入）时才需要修正
                   const expectedScrollTop = lastScrollState.top + heightDiff;
                   const scrollTopError = Math.abs(currentTop - expectedScrollTop);
 
-                  // 条件1: scrollTop偏差超过200px
-                  // 条件2: 高度增量较大(>100px),说明是内容增加而非宽度调整
-                  // 条件3: 有新章节加载(通过rendered事件更新的标志)
-                  // 条件4: 不是正在主动导航
-                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value && !isNavigatingRef.current;
+                  // 判断是向上滚动还是向下滚动
+                  // 关键观察：
+                  // - 向上滚动时：用户在顶部附近，新章节在前面插入，需要修正保持视觉位置
+                  // - 向下滚动时：用户在中间/底部，新章节在后面添加，不需要修正
+                  //
+                  // 最可靠的判断：直接看上次位置是否在顶部附近
+                  // 如果上次在顶部(< 3000px)，不管scrollTop怎么跳，都应该修正
+                  const wasNearTop = lastScrollState.top < 3000;
+                  const isScrollingUp = wasNearTop;
+
+                  console.log(`📊 滚动方向判断: lastScrollTop=${lastScrollState.top}, wasNearTop=${wasNearTop}, isScrollingUp=${isScrollingUp}`);
+
+                  // 修正条件：
+                  // 1. scrollTop偏差超过200px
+                  // 2. 高度增量较大(>100px),说明是内容增加而非宽度调整
+                  // 3. 有新章节加载(通过rendered事件更新的标志)
+                  // 4. 不是正在主动导航
+                  // 5. 是向上滚动（新章节在前面插入）
+                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value && !isNavigatingRef.current && isScrollingUp;
 
                   if (shouldCorrect) {
-                    console.log(`⚠️ 检测到异常跳转! 期望scrollTop=${expectedScrollTop}, 实际=${currentTop}, 偏差=${scrollTopError}px, isNavigating=${isNavigatingRef.current}`);
+                    console.log(`⚠️ 检测到异常跳转(向上滚动)! 期望scrollTop=${expectedScrollTop}, 实际=${currentTop}, 偏差=${scrollTopError}px, isNavigating=${isNavigatingRef.current}`);
 
-                    // 立即修正
+                    // 使用lastCfiRef保存的CFI（这是上一次relocated事件中的CFI，即修正前用户真实的阅读位置）
+                    const savedCfi = lastCfiRef.current;
+                    if (savedCfi) {
+                      console.log('💾 保存修正前的CFI(来自lastCfi):', savedCfi);
+                    } else {
+                      console.warn('⚠️ lastCfiRef为空，无法保存修正前的CFI');
+                    }
+
+                    // 设置导航标志和计数器，跳过修正后的relocated事件
+                    isNavigatingRef.current = true;
+                    relocatedCountRef.current = 3; // 跳过接下来的3个relocated事件
+                    console.log('🔒 禁用进度保存(滚动修正), 计数器设置为:', relocatedCountRef.current);
+
+                    // 立即修正scrollTop
                     viewerElement.scrollTop = expectedScrollTop;
                     console.log(`✅ 已修正scrollTop到: ${viewerElement.scrollTop}`);
+
+                    // 关键：修正scrollTop后，立即让rendition跳转到正确的位置
+                    if (savedCfi && renditionRef.current) {
+                      setTimeout(() => {
+                        console.log('🎯 强制跳转到修正前的CFI位置:', savedCfi);
+                        renditionRef.current.display(savedCfi);
+                      }, 100);
+                    }
 
                     // 更新状态为修正后的值,并重置新章节标志
                     lastScrollState = {
@@ -1469,10 +1700,24 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                       timestamp: now
                     };
                     isNewSectionLoadedRef.value = false; // 重置标志
+
+                    // 设置一个安全超时(10秒),即使计数器没有归零也恢复标志
+                    setTimeout(() => {
+                      if (isNavigatingRef.current) {
+                        isNavigatingRef.current = false;
+                        relocatedCountRef.current = 0;
+                        console.log('🔓 恢复进度保存(超时兜底)');
+                      }
+                    }, 10000);
                   } else {
-                    // 如果偏差较大但因为导航标志而跳过修正，记录日志
-                    if (scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value && isNavigatingRef.current) {
-                      console.log(`⏭️ 跳过修正（导航中）: 偏差=${scrollTopError}px, isNavigating=${isNavigatingRef.current}`);
+                    // 如果偏差较大但不需要修正，记录原因
+                    if (scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value) {
+                      if (isNavigatingRef.current) {
+                        console.log(`⏭️ 跳过修正（导航中）: 偏差=${scrollTopError}px`);
+                      } else if (!isScrollingUp) {
+                        console.log(`⏬ 跳过修正（向下滚动）: scrollTop=${currentTop}, 高度增加=${heightDiff}px`);
+                        // 注意：向下滚动时不重置标志，因为可能还有向上的章节在加载
+                      }
                     }
 
                     // 正常更新状态
@@ -1505,90 +1750,96 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
               console.log('✅ 滚动监控已启动');
             }
           }
-          if (contents && contents.document) {
-            // 为翻页模式添加底部padding，防止阅读信息栏遮挡文本
-            if (flowMode === 'paginated') {
-              const paddingStyle = contents.document.getElementById('custom-padding-style');
-              if (!paddingStyle) {
+
+          // 为所有内容添加自定义样式
+          const allContents = rendition.getContents();
+          allContents.forEach(contents => {
+            if (contents && contents.document) {
+              // 为翻页模式添加底部padding，防止阅读信息栏遮挡文本
+              if (flowMode === 'paginated') {
+                const paddingStyle = contents.document.getElementById('custom-padding-style');
+                if (!paddingStyle) {
+                  const style = contents.document.createElement('style');
+                  style.id = 'custom-padding-style';
+                  style.textContent = `
+                    body {
+                      padding-bottom: 40px !important;
+                    }
+                  `;
+                  contents.document.head.appendChild(style);
+                  console.log('已注入翻页模式底部padding: 40px');
+                }
+              }
+
+              // 注入 tooltip 样式
+              const existingStyle = contents.document.getElementById('custom-tooltip-styles');
+              if (!existingStyle) {
                 const style = contents.document.createElement('style');
-                style.id = 'custom-padding-style';
+                style.id = 'custom-tooltip-styles';
                 style.textContent = `
-                  body {
-                    padding-bottom: 40px !important;
+
+                  .custom-note-tooltip {
+                    position: fixed;
+                    z-index: 10001;
+                    background: rgba(255, 255, 255, 0.98);
+                    backdrop-filter: blur(10px);
+                    -webkit-backdrop-filter: blur(10px);
+                    color: #1f2225;
+                    padding: 8px 12px;
+                    border-radius: 6px;
+                    border: 1px solid #d1d1d6;
+                    font-size: 13px;
+                    line-height: 1.5;
+                    max-width: 300px;
+                    word-break: break-word;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                    pointer-events: none;
+                    animation: tooltipFadeIn 0.15s ease-out;
+                  }
+
+                  @keyframes tooltipFadeIn {
+                    from {
+                      opacity: 0;
+                      transform: translateY(5px);
+                    }
+                    to {
+                      opacity: 1;
+                      transform: translateY(0);
+                    }
+                  }
+
+                  .custom-note-tooltip.below::after {
+                    content: '';
+                    position: absolute;
+                    top: -7px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: 0;
+                    height: 0;
+                    border-left: 7px solid transparent;
+                    border-right: 7px solid transparent;
+                    border-bottom: 7px solid rgba(255, 255, 255, 0.98);
+                    filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.1));
+                  }
+
+                  .custom-note-tooltip:not(.below)::after {
+                    content: '';
+                    position: absolute;
+                    bottom: -7px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: 0;
+                    height: 0;
+                    border-left: 7px solid transparent;
+                    border-right: 7px solid transparent;
+                    border-top: 7px solid rgba(255, 255, 255, 0.98);
+                    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
                   }
                 `;
                 contents.document.head.appendChild(style);
-                console.log('已注入翻页模式底部padding: 40px');
               }
             }
-
-            const existingStyle = contents.document.getElementById('custom-tooltip-styles');
-            if (!existingStyle) {
-              const style = contents.document.createElement('style');
-              style.id = 'custom-tooltip-styles';
-              style.textContent = `
-
-                .custom-note-tooltip {
-                  position: fixed;
-                  z-index: 10001;
-                  background: rgba(255, 255, 255, 0.98);
-                  backdrop-filter: blur(10px);
-                  -webkit-backdrop-filter: blur(10px);
-                  color: #1f2225;
-                  padding: 8px 12px;
-                  border-radius: 6px;
-                  border: 1px solid #d1d1d6;
-                  font-size: 13px;
-                  line-height: 1.5;
-                  max-width: 300px;
-                  word-break: break-word;
-                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-                  pointer-events: none;
-                  animation: tooltipFadeIn 0.15s ease-out;
-                }
-
-                @keyframes tooltipFadeIn {
-                  from {
-                    opacity: 0;
-                    transform: translateY(5px);
-                  }
-                  to {
-                    opacity: 1;
-                    transform: translateY(0);
-                  }
-                }
-
-                .custom-note-tooltip.below::after {
-                  content: '';
-                  position: absolute;
-                  top: -7px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  width: 0;
-                  height: 0;
-                  border-left: 7px solid transparent;
-                  border-right: 7px solid transparent;
-                  border-bottom: 7px solid rgba(255, 255, 255, 0.98);
-                  filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.1));
-                }
-
-                .custom-note-tooltip:not(.below)::after {
-                  content: '';
-                  position: absolute;
-                  bottom: -7px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  width: 0;
-                  height: 0;
-                  border-left: 7px solid transparent;
-                  border-right: 7px solid transparent;
-                  border-top: 7px solid rgba(255, 255, 255, 0.98);
-                  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
-                }
-              `;
-              contents.document.head.appendChild(style);
-            }
-          }
+          });
 
           // 恢复所有标注，使用 ref 获取最新的渲染函数
           annotationsRef.current.forEach(annotation => {
@@ -1610,6 +1861,24 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         rendition.on('relocated', async (location) => {
           console.log('位置变化:', location);
           if (location && location.start) {
+            // 如果正在导航或修正中，跳过数据库保存
+            if (isNavigatingRef.current && relocatedCountRef.current > 0) {
+              relocatedCountRef.current--;
+              console.log(`⏭️ 跳过数据库保存(导航/修正中), 剩余计数: ${relocatedCountRef.current}`);
+
+              // 如果计数器归零,立即恢复标志
+              if (relocatedCountRef.current === 0) {
+                isNavigatingRef.current = false;
+                console.log('🔓 恢复正常(计数器归零)');
+              }
+
+              // 跳过数据库保存，但不跳过UI更新
+              // 继续执行后面的代码来更新lastCfi和进度显示
+            }
+
+            // 更新lastCfi（正常情况下更新）
+            lastCfiRef.current = location.start.cfi;
+
             // 更新页面信息和阅读进度
             if (location.start.displayed) {
               const current = location.start.displayed.page;
@@ -1634,19 +1903,23 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
               setReadingProgress(0);
             }
 
-            // 保存阅读进度
-            try {
-              const progressData = {
-                fileUrl: fileUrl,
-                cfiPosition: location.start.cfi,
-                currentPage: location.start.displayed?.page || 1,
-                totalPages: location.start.displayed?.total || 1,
-                percentage: location.start.percentage || 0
-              };
-              await annotationDB.saveReadingProgress(progressData);
-              console.log('Reading progress saved');
-            } catch (dbError) {
-              console.error('Failed to save reading progress:', dbError);
+            // 保存阅读进度（修正期间跳过保存）
+            if (!isNavigatingRef.current) {
+              try {
+                const progressData = {
+                  fileUrl: fileUrl,
+                  cfiPosition: location.start.cfi,
+                  currentPage: location.start.displayed?.page || 1,
+                  totalPages: location.start.displayed?.total || 1,
+                  percentage: location.start.percentage || 0
+                };
+                await annotationDB.saveReadingProgress(progressData);
+                console.log('Reading progress saved');
+              } catch (dbError) {
+                console.error('Failed to save reading progress:', dbError);
+              }
+            } else {
+              console.log('⏭️ 跳过数据库保存(修正中)');
             }
 
             // 在位置变化后也尝试渲染标注（确保滚动模式下标注及时显示）
@@ -2168,6 +2441,17 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         {/* 浮动菜单 */}
         {showFloatingMenu && (
           <div className="floating-menu">
+            <div className="floating-menu-item" onClick={() => { setShowNavigationPanel(true); setShowFloatingMenu(false); }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M3 7h18M3 12h18M3 17h18"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>书籍导航</span>
+            </div>
             <div className="floating-menu-item" onClick={handleAddBookmark}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path
@@ -2202,6 +2486,23 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
             onChange={(newAppearance) => {
               saveAppearance(newAppearance);
             }}
+          />
+        )}
+
+        {/* 导航面板 */}
+        {showNavigationPanel && (
+          <ReaderNavigationPanel
+            toc={toc}
+            annotations={annotations}
+            images={images}
+            searchResults={searchResults}
+            isSearching={isSearching}
+            onTocItemClick={handleTocItemClick}
+            onAnnotationClick={handleNavigationAnnotationClick}
+            onImageClick={handleImageClick}
+            onSearch={handleSearch}
+            onSearchResultClick={handleSearchResultClick}
+            onTabChange={handleNavigationTabChange}
           />
         )}
       </div>
@@ -2409,59 +2710,6 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           }}
           onCancel={() => setShowAppearanceDialog(false)}
         />
-      )}
-
-      {/* 右侧浮动触发按钮 */}
-      {!loading && (
-        <div
-          className="navigation-trigger-button"
-          onClick={toggleNavigationPanel}
-          title="目录与标注"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M3 7h18M3 12h18M3 17h18"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
-      )}
-
-      {/* 导航面板 */}
-      <ReaderNavigationPanel
-        isOpen={showNavigationPanel}
-        onClose={handleCloseNavigationPanel}
-        toc={toc}
-        annotations={annotations}
-        images={images}
-        searchResults={searchResults}
-        isSearching={isSearching}
-        onTocItemClick={handleTocItemClick}
-        onAnnotationClick={handleNavigationAnnotationClick}
-        onImageClick={handleImageClick}
-        onSearch={handleSearch}
-        onSearchResultClick={handleSearchResultClick}
-      />
-
-      {/* 图片预览对话框 */}
-      {showImagePreview && previewImage && (
-        <div className="image-preview-overlay" onClick={() => setShowImagePreview(false)}>
-          <div className="image-preview-container" onClick={(e) => e.stopPropagation()}>
-            <div className="image-preview-header">
-              <span className="image-preview-caption">{previewImage.caption || '图片预览'}</span>
-              <div className="image-preview-close" onClick={() => setShowImagePreview(false)}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </div>
-            </div>
-            <div className="image-preview-content">
-              <img src={previewImage.src} alt={previewImage.alt || '图片'} />
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );
