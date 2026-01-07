@@ -6,6 +6,7 @@ import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../constants/colo
 import NoteDialog from '../components/dialogs/NoteDialog';
 import Toast from '../components/ui/Toast';
 import ReaderAppearanceDialog from '../components/dialogs/ReaderAppearanceDialog';
+import ReaderAppearancePanel from '../components/ui/ReaderAppearancePanel';
 import ReaderNavigationPanel from '../components/ui/ReaderNavigationPanel';
 import { useReaderAppearance } from '../store/useReaderAppearance';
 import './EpubReader.css';
@@ -94,6 +95,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [noteDialogMode, setNoteDialogMode] = useState('add'); // 'add' 或 'edit'
   const [editingNote, setEditingNote] = useState(null); // 正在编辑的注释
   const [showFloatingMenu, setShowFloatingMenu] = useState(false); // 是否显示浮动菜单
+  const [showAppearancePanel, setShowAppearancePanel] = useState(false); // 是否显示外观面板
   const [showToast, setShowToast] = useState(false); // 是否显示 Toast 提示
   const [toastMessage, setToastMessage] = useState(''); // Toast 消息内容
   const [showAppearanceDialog, setShowAppearanceDialog] = useState(false); // 是否显示外观设置对话框
@@ -160,8 +162,14 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
 
   // 切换浮动菜单
   const toggleFloatingMenu = useCallback(() => {
-    setShowFloatingMenu(prev => !prev);
-  }, []);
+    // 如果外观面板正在显示，关闭外观面板
+    if (showAppearancePanel) {
+      setShowAppearancePanel(false);
+    } else {
+      // 否则切换菜单
+      setShowFloatingMenu(prev => !prev);
+    }
+  }, [showAppearancePanel]);
 
   // 切换导航面板
   const toggleNavigationPanel = useCallback(() => {
@@ -2048,11 +2056,14 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       if (showFloatingMenu && !e.target.closest('.floating-menu-container')) {
         setShowFloatingMenu(false);
       }
+      if (showAppearancePanel && !e.target.closest('.floating-menu-container')) {
+        setShowAppearancePanel(false);
+      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showToolbar, showFloatingMenu]);
+  }, [showToolbar, showFloatingMenu, showAppearancePanel]);
 
   // 滚动时隐藏工具栏
   useEffect(() => {
@@ -2169,7 +2180,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
               </svg>
               <span>添加书签</span>
             </div>
-            <div className="floating-menu-item" onClick={() => { setShowAppearanceDialog(true); setShowFloatingMenu(false); }}>
+            <div className="floating-menu-item" onClick={() => { setShowAppearancePanel(true); setShowFloatingMenu(false); }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path
                   d="M12 2a10 10 0 0 0-9.95 9h11.64L9.74 7.05a1 1 0 0 1 1.41-1.41l5.66 5.65a1 1 0 0 1 0 1.42l-5.66 5.65a1 1 0 0 1-1.41 0 1 1 0 0 1 0-1.41L13.69 13H2.05A10 10 0 1 0 12 2z"
@@ -2182,6 +2193,16 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
               <span>外观设置</span>
             </div>
           </div>
+        )}
+
+        {/* 外观设置面板 */}
+        {showAppearancePanel && (
+          <ReaderAppearancePanel
+            appearance={appearance}
+            onChange={(newAppearance) => {
+              saveAppearance(newAppearance);
+            }}
+          />
         )}
       </div>
 

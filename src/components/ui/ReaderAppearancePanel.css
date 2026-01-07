@@ -1,0 +1,282 @@
+.reader-appearance-panel {
+  position: absolute;
+  bottom: 60px;
+  right: 0;
+  width: 280px;
+  max-height: 600px;
+  overflow-y: auto;
+  background: var(--floating-menu-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--floating-menu-border);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px var(--floating-menu-shadow);
+  padding: 16px;
+  animation: floatingMenuFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes floatingMenuFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 隐藏滚动条 */
+.reader-appearance-panel::-webkit-scrollbar {
+  width: 0;
+  display: none;
+}
+
+.reader-appearance-panel {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+/* 面板区块 */
+.panel-section {
+  margin-bottom: 20px;
+}
+
+.panel-section:last-child {
+  margin-bottom: 0;
+}
+
+.section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--floating-menu-text);
+  margin-bottom: 10px;
+}
+
+.label-value {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--floating-menu-text-secondary);
+}
+
+/* 预设主题 */
+.preset-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 2px solid transparent;
+}
+
+.preset-btn:hover {
+  background: var(--floating-menu-hover);
+}
+
+.preset-btn.active {
+  border-color: #007aff;
+  background: var(--floating-menu-hover);
+}
+
+.preset-preview {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 18px;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.preset-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--floating-menu-text);
+}
+
+/* 按钮组 */
+.button-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.group-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  background: var(--floating-menu-hover);
+  color: var(--floating-menu-text);
+  border: 1px solid var(--floating-menu-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-btn:hover {
+  border-color: #007aff;
+  color: #007aff;
+}
+
+.group-btn.active {
+  background: #007aff;
+  color: #ffffff;
+  border-color: #007aff;
+}
+
+/* 选择框 */
+.panel-select {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--floating-menu-hover);
+  color: var(--floating-menu-text);
+  border: 1px solid var(--floating-menu-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  outline: none;
+  font-family: inherit;
+}
+
+.panel-select:hover {
+  border-color: #007aff;
+}
+
+.panel-select:focus {
+  border-color: #007aff;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+/* 滑块组 */
+.slider-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.slider-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--floating-menu-text-secondary);
+  flex-shrink: 0;
+}
+
+.slider-label.large {
+  font-size: 16px;
+}
+
+.panel-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: var(--floating-menu-hover);
+  border-radius: 2px;
+  outline: none;
+}
+
+.panel-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: #007aff;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.panel-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.panel-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: #007aff;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.panel-slider::-moz-range-thumb:hover {
+  transform: scale(1.2);
+}
+
+/* 颜色输入组 */
+.color-input-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.panel-input {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--floating-menu-hover);
+  color: var(--floating-menu-text);
+  border: 1px solid var(--floating-menu-border);
+  border-radius: 6px;
+  outline: none;
+  transition: all 0.2s ease;
+  font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+}
+
+.panel-input:hover {
+  border-color: #007aff;
+}
+
+.panel-input:focus {
+  border-color: #007aff;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+.color-picker {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--floating-menu-border);
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.color-picker:hover {
+  border-color: #007aff;
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .reader-appearance-panel {
+    width: calc(100vw - 32px);
+    max-width: 320px;
+  }
+
+  .preset-buttons {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
