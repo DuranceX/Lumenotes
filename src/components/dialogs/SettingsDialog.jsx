@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import FolderSelectDialog from './FolderSelectDialog';
-import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../utils/colors';
+import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../../constants/colors';
 import './SettingsDialog.css';
 
 const SettingsDialog = ({ settings, items = [], onSave, onCancel }) => {

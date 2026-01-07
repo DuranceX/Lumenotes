@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import ePub from 'epubjs';
 import JSZip from 'jszip';
 import annotationDB from '../utils/annotationDB';
-import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../utils/colors';
-import NoteDialog from './NoteDialog';
-import Toast from './Toast';
+import { HIGHLIGHT_COLORS, UNDERLINE_COLOR, NOTE_COLOR } from '../constants/colors';
+import NoteDialog from '../components/dialogs/NoteDialog';
+import Toast from '../components/ui/Toast';
 import './EpubReader.css';
 
 // 配置 epubjs 使用 JSZip

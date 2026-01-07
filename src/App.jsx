@@ -1,56 +1,56 @@
 import { useState, useEffect, useCallback } from 'react'
 import Sidebar from './components/Sidebar'
-import EpubReader from './components/EpubReader'
-import LibraryView from './components/LibraryView'
-import AnnotationsView from './components/AnnotationsView'
-import BookmarkView from './components/BookmarkView'
-import LoadingDialog from './components/LoadingDialog'
-import SettingsDialog from './components/SettingsDialog'
+import EpubReader from './views/EpubReader'
+import LibraryView from './views/LibraryView'
+import AnnotationsView from './views/AnnotationsView'
+import BookmarkView from './views/BookmarkView'
+import LoadingDialog from './components/ui/LoadingDialog'
+import SettingsDialog from './components/dialogs/SettingsDialog'
 import annotationDB from './utils/annotationDB'
+import { useSettings } from './store/useSettings'
+import { useLibrary } from './store/useLibrary'
+import { useAnnotations } from './store/useAnnotations'
+import { useBookmarks } from './store/useBookmarks'
 import './App.css'
 
 function App() {
-  // 使用树形结构存储文件和文件夹
-  const [items, setItems] = useState([])
+  // 使用自定义 hooks 管理状态
+  const { settings, saveSettings } = useSettings()
+  const {
+    items,
+    currentFolderId,
+    setCurrentFolderId,
+    loadLibraryItems,
+    addFile,
+    createFolder,
+    renameItem,
+    moveItem,
+    deleteItem
+  } = useLibrary()
+  const {
+    annotations,
+    loadAnnotations,
+    saveAnnotations,
+    deleteAnnotation,
+    deleteAnnotationsByFile
+  } = useAnnotations()
+  const {
+    bookmarks,
+    loadBookmarks,
+    addBookmark,
+    deleteBookmark: deleteBookmarkById
+  } = useBookmarks()
+
+  // UI 状态
   const [currentFile, setCurrentFile] = useState(null)
-  const [currentFolderId, setCurrentFolderId] = useState(null) // 当前选中的文件夹
-  const [annotations, setAnnotations] = useState([]) // 所有标注
-  const [bookmarks, setBookmarks] = useState([]) // 所有书签
-  const [dbReady, setDbReady] = useState(false) // 数据库是否已准备好
-  const [activeView, setActiveView] = useState('library') // 'library', 'reader', 或 'annotations'
-  const [activeSection, setActiveSection] = useState('all') // 侧边栏激活的菜单项
-  const [isLoading, setIsLoading] = useState(false) // 全局加载状态
-  const [loadingMessage, setLoadingMessage] = useState('') // 加载提示信息
-  const [initialCfi, setInitialCfi] = useState(null) // 初始CFI位置，用于跳转到标注位置
-  const [showSettings, setShowSettings] = useState(false) // 是否显示设置对话框
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false) // 侧边栏是否折叠
-  const [settings, setSettings] = useState(() => {
-    // 默认设置
-    const defaultSettings = {
-      colorMode: 'auto', // 'auto', 'light', 'dark'
-      defaultFlowMode: 'scrolled',
-      defaultImportFolder: '/',
-      defaultImportFolderId: null,
-      useDefaultImportFolder: false, // 是否启用默认导入位置
-      defaultImportFolderHandle: null,
-      libraryName: '我的图书馆',
-      libraryIcon: null
-    };
-
-    // 从 localStorage 加载设置并合并默认值
-    try {
-      const saved = localStorage.getItem('appSettings');
-      if (saved) {
-        const parsedSettings = JSON.parse(saved);
-        // 合并默认设置和已保存的设置，确保新增的字段有默认值
-        return { ...defaultSettings, ...parsedSettings };
-      }
-    } catch (error) {
-      console.error('Failed to load settings:', error);
-    }
-
-    return defaultSettings;
-  })
+  const [dbReady, setDbReady] = useState(false)
+  const [activeView, setActiveView] = useState('library')
+  const [activeSection, setActiveSection] = useState('all')
+  const [isLoading, setIsLoading] = useState(false)
+  const [loadingMessage, setLoadingMessage] = useState('')
+  const [initialCfi, setInitialCfi] = useState(null)
+  const [showSettings, setShowSettings] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
 
   // 初始化数据库并加载所有数据
   useEffect(() => {
@@ -58,23 +58,13 @@ function App() {
       try {
         await annotationDB.init();
 
-        // 加载所有标注
-        const allAnnotations = await annotationDB.getAllAnnotations();
-        setAnnotations(allAnnotations);
-
-        // 加载所有书签
-        const loadedBookmarks = await annotationDB.getAllBookmarks();
-        setBookmarks(loadedBookmarks);
-
-        // 加载所有资料库项目
-        const libraryItems = await annotationDB.getAllLibraryItems();
-        setItems(libraryItems);
+        // 使用 hooks 提供的方法加载数据
+        await loadAnnotations();
+        await loadBookmarks();
+        await loadLibraryItems();
 
         setDbReady(true);
         console.log('Database initialized');
-        console.log('- Loaded annotations:', allAnnotations.length);
-        console.log('- Loaded bookmarks:', loadedBookmarks.length);
-        console.log('- Loaded library items:', libraryItems.length);
       } catch (error) {
         console.error('Failed to initialize database:', error);
         setDbReady(true); // 即使失败也设置为true,允许应用继续运行
@@ -82,83 +72,14 @@ function App() {
     };
 
     initDB();
-  }, []);
-
-  // 应用颜色模式
-  useEffect(() => {
-    const applyColorMode = () => {
-      const { colorMode } = settings;
-      const root = document.documentElement;
-
-      if (colorMode === 'auto') {
-        // 检测系统主题
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-      } else {
-        root.setAttribute('data-theme', colorMode);
-      }
-    };
-
-    applyColorMode();
-
-    // 如果是自动模式,监听系统主题变化
-    if (settings.colorMode === 'auto') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      const handleChange = () => applyColorMode();
-
-      // 使用新的API或降级到旧API
-      if (mediaQuery.addEventListener) {
-        mediaQuery.addEventListener('change', handleChange);
-        return () => mediaQuery.removeEventListener('change', handleChange);
-      } else {
-        mediaQuery.addListener(handleChange);
-        return () => mediaQuery.removeListener(handleChange);
-      }
-    }
-  }, [settings.colorMode]);
+  }, [loadAnnotations, loadBookmarks, loadLibraryItems]);
 
   // 处理标注变化并保存到数据库
   const handleAnnotationsChange = useCallback(async (newAnnotations, fileIdentifier) => {
-    // 更新全局标注状态：保留其他文件的标注，只更新当前文件的标注
-    setAnnotations(prevAnnotations => {
-      // 过滤掉当前文件的旧标注
-      const otherFileAnnotations = prevAnnotations.filter(a => a.fileUrl !== fileIdentifier);
-      // 为新标注添加 fileUrl
-      const newAnnotationsWithFile = newAnnotations.map(ann => ({
-        ...ann,
-        fileUrl: fileIdentifier
-      }));
-      // 合并其他文件的标注和当前文件的新标注
-      return [...otherFileAnnotations, ...newAnnotationsWithFile];
-    });
-
     if (!dbReady) return;
-
-    // 保存到数据库
-    try {
-      // 为每个标注添加文件标识符
-      const annotationsWithFile = newAnnotations.map(ann => ({
-        ...ann,
-        fileUrl: fileIdentifier
-      }));
-
-      // 先获取该文件的旧标注,删除不在新列表中的
-      const oldAnnotations = await annotationDB.getAnnotationsByFile(fileIdentifier);
-      const newIds = new Set(newAnnotations.map(a => a.id));
-
-      for (const oldAnn of oldAnnotations) {
-        if (!newIds.has(oldAnn.id)) {
-          await annotationDB.deleteAnnotation(oldAnn.id);
-        }
-      }
-
-      // 保存新标注
-      await annotationDB.saveAnnotations(annotationsWithFile);
-      console.log('Annotations saved to database');
-    } catch (error) {
-      console.error('Failed to save annotations:', error);
-    }
-  }, [dbReady]);
+    // 使用 hook 的方法保存标注
+    await saveAnnotations(newAnnotations, fileIdentifier);
+  }, [dbReady, saveAnnotations]);
 
   const handleFileUpload = async (event) => {
     const file = event.target.files[0]
@@ -183,37 +104,29 @@ function App() {
           targetParentId: targetParentId
         });
 
-        const newFile = {
-          id: Date.now(),
-          name: file.name,
-          type: 'file',
-          fileData: arrayBuffer, // 存储实际文件内容
-          parentId: targetParentId,
-          addedDate: new Date().toLocaleDateString()
-        }
+        // 创建新文件对象
+        const fileWithData = new File([arrayBuffer], file.name, { type: file.type });
+        fileWithData.arrayBuffer = async () => arrayBuffer; // 保存 arrayBuffer 引用
 
-        // 添加到文件列表
-        setItems(prevItems => [...prevItems, newFile])
+        // 使用 hook 添加文件
+        const newFile = await addFile(fileWithData, targetParentId);
+
         // 自动选中新添加的文件
         setCurrentFile(newFile)
         setActiveView('reader') // 切换到阅读视图
 
-        // 保存到数据库
+        // 记录阅读历史(首次打开)
         if (dbReady) {
           try {
-            await annotationDB.saveLibraryItem(newFile)
-            console.log('Library item saved to database:', newFile.name)
-
-            // 记录阅读历史(首次打开)
             const historyEntry = {
-              fileUrl: `file-${newFile.id}`, // 使用文件ID作为唯一标识
+              fileUrl: `file-${newFile.id}`,
               fileName: file.name,
               action: 'import_and_open'
             }
             await annotationDB.addReadingHistory(historyEntry)
             console.log('Reading history recorded:', file.name)
           } catch (error) {
-            console.error('Failed to save library item or history:', error)
+            console.error('Failed to record history:', error)
           }
         }
 
@@ -249,25 +162,16 @@ function App() {
           // 读取文件内容为 ArrayBuffer
           const arrayBuffer = await file.arrayBuffer();
 
-          const newFile = {
-            id: Date.now(),
-            name: file.name,
-            type: 'file',
-            fileData: arrayBuffer,
-            parentId: folderId, // 导入到指定文件夹
-            addedDate: new Date().toLocaleDateString()
-          };
+          // 创建新文件对象
+          const fileWithData = new File([arrayBuffer], file.name, { type: file.type });
+          fileWithData.arrayBuffer = async () => arrayBuffer;
 
-          // 添加到文件列表
-          setItems(prevItems => [...prevItems, newFile]);
+          // 使用 hook 添加文件
+          const newFile = await addFile(fileWithData, folderId);
 
-          // 保存到数据库
+          // 记录阅读历史(首次导入)
           if (dbReady) {
             try {
-              await annotationDB.saveLibraryItem(newFile);
-              console.log('Library item saved to database:', newFile.name);
-
-              // 记录阅读历史(首次导入)
               const historyEntry = {
                 fileUrl: `file-${newFile.id}`,
                 fileName: file.name,
@@ -276,7 +180,7 @@ function App() {
               await annotationDB.addReadingHistory(historyEntry);
               console.log('Reading history recorded:', file.name);
             } catch (error) {
-              console.error('Failed to save library item or history:', error);
+              console.error('Failed to record history:', error);
             }
           }
         } catch (error) {
@@ -389,20 +293,8 @@ function App() {
   const handleDeleteAnnotation = async (annotation) => {
     const fileUrl = annotation.fileUrl
 
-    // 从状态中删除该标注
-    setAnnotations(prevAnnotations =>
-      prevAnnotations.filter(a => a.id !== annotation.id)
-    )
-
-    // 从数据库中删除
-    if (dbReady) {
-      try {
-        await annotationDB.deleteAnnotation(annotation.id)
-        console.log('Annotation deleted from database:', annotation.id)
-      } catch (error) {
-        console.error('Failed to delete annotation:', error)
-      }
-    }
+    // 使用 hook 删除标注
+    await deleteAnnotation(annotation)
 
     // 如果删除的标注属于当前打开的文件，需要通知 EpubReader 更新
     if (currentFile && `file-${currentFile.id}` === fileUrl) {
@@ -417,22 +309,12 @@ function App() {
 
   // 添加书签
   const handleAddBookmark = async (bookmarkData) => {
-    try {
-      const bookmark = await annotationDB.addBookmark(bookmarkData);
-      setBookmarks(prev => [bookmark, ...prev]);
-    } catch (error) {
-      console.error('Failed to add bookmark:', error);
-    }
+    await addBookmark(bookmarkData);
   };
 
   // 删除书签
   const handleDeleteBookmark = async (bookmarkId) => {
-    try {
-      await annotationDB.deleteBookmark(bookmarkId);
-      setBookmarks(prev => prev.filter(b => b.id !== bookmarkId));
-    } catch (error) {
-      console.error('Failed to delete bookmark:', error);
-    }
+    await deleteBookmarkById(bookmarkId);
   };
 
   // 跳转到书签位置
@@ -448,74 +330,18 @@ function App() {
   };
 
   const handleCreateFolder = async (folderName, parentId = null) => {
-    const newFolder = {
-      id: Date.now(),
-      name: folderName,
-      type: 'folder',
-      parentId: parentId,
-      addedDate: new Date().toLocaleDateString()
-    }
-    setItems(prevItems => [...prevItems, newFolder])
-
-    // 保存到数据库
-    if (dbReady) {
-      try {
-        await annotationDB.saveLibraryItem(newFolder)
-        console.log('Folder saved to database:', newFolder.name)
-      } catch (error) {
-        console.error('Failed to save folder:', error)
-      }
-    }
+    // 使用 hook 创建文件夹
+    await createFolder(folderName, parentId)
   }
 
   const handleMoveItem = async (itemId, newParentId) => {
-    // 更新状态
-    setItems(prevItems =>
-      prevItems.map(item =>
-        item.id === itemId
-          ? { ...item, parentId: newParentId }
-          : item
-      )
-    )
-
-    // 更新数据库
-    if (dbReady) {
-      try {
-        const item = items.find(i => i.id === itemId)
-        if (item) {
-          const updatedItem = { ...item, parentId: newParentId }
-          await annotationDB.saveLibraryItem(updatedItem)
-          console.log('Item moved in database:', item.name, '-> parent:', newParentId)
-        }
-      } catch (error) {
-        console.error('Failed to move item in database:', error)
-      }
-    }
+    // 使用 hook 移动项目
+    await moveItem(itemId, newParentId)
   }
 
   const handleRenameItem = async (itemId, newName) => {
-    // 更新状态
-    setItems(prevItems =>
-      prevItems.map(item =>
-        item.id === itemId
-          ? { ...item, name: newName }
-          : item
-      )
-    )
-
-    // 更新数据库
-    if (dbReady) {
-      try {
-        const item = items.find(i => i.id === itemId)
-        if (item) {
-          const updatedItem = { ...item, name: newName }
-          await annotationDB.saveLibraryItem(updatedItem)
-          console.log('Item renamed in database:', newName)
-        }
-      } catch (error) {
-        console.error('Failed to rename item in database:', error)
-      }
-    }
+    // 使用 hook 重命名项目
+    await renameItem(itemId, newName)
 
     // 如果重命名的是当前打开的文件,更新 currentFile
     if (currentFile?.id === itemId) {
@@ -524,44 +350,37 @@ function App() {
   }
 
   const handleDeleteItem = async (itemId) => {
-    // 收集要删除的所有项目ID
-    const itemsToDelete = [itemId]
-    const findChildren = (parentId, allItems) => {
-      allItems.forEach(item => {
-        if (item.parentId === parentId) {
-          itemsToDelete.push(item.id)
-          if (item.type === 'folder') {
-            findChildren(item.id, allItems)
-          }
-        }
-      })
-    }
+    // 使用 hook 删除项目(会递归删除子项目)
+    await deleteItem(itemId)
 
-    // 从当前items中查找所有要删除的项目
-    const currentItems = items
-    findChildren(itemId, currentItems)
-
-    // 从状态中删除
-    setItems(prevItems => prevItems.filter(item => !itemsToDelete.includes(item.id)))
-
-    // 从数据库中删除
+    // 还需要删除相关的标注和阅读进度
     if (dbReady) {
+      // 收集要删除的所有项目ID
+      const itemsToDelete = [itemId]
+      const findChildren = (parentId, allItems) => {
+        allItems.forEach(item => {
+          if (item.parentId === parentId) {
+            itemsToDelete.push(item.id)
+            if (item.type === 'folder') {
+              findChildren(item.id, allItems)
+            }
+          }
+        })
+      }
+      findChildren(itemId, items)
+
       try {
         for (const id of itemsToDelete) {
-          await annotationDB.deleteLibraryItem(id)
-
-          // 如果是文件,还要删除相关的标注和阅读进度
-          const item = currentItems.find(i => i.id === id)
+          const item = items.find(i => i.id === id)
           if (item && item.type === 'file') {
             const fileIdentifier = `file-${id}`
-            await annotationDB.deleteAnnotationsByFile(fileIdentifier)
+            await deleteAnnotationsByFile(fileIdentifier)
             await annotationDB.deleteReadingProgress(fileIdentifier)
             await annotationDB.deleteReadingHistoryByFile(fileIdentifier)
           }
         }
-        console.log('Deleted items from database:', itemsToDelete.length)
       } catch (error) {
-        console.error('Failed to delete items from database:', error)
+        console.error('Failed to delete related data:', error)
       }
     }
 
@@ -579,30 +398,16 @@ function App() {
 
   // 保存设置
   const handleSaveSettings = useCallback((newSettings) => {
-    // 过滤掉不能序列化的属性（如 FileSystemDirectoryHandle）
-    const settingsToSave = {
-      defaultFlowMode: newSettings.defaultFlowMode,
+    console.log('保存设置:', {
       defaultImportFolder: newSettings.defaultImportFolder,
       defaultImportFolderId: newSettings.defaultImportFolderId,
-      useDefaultImportFolder: newSettings.useDefaultImportFolder,
-      libraryName: newSettings.libraryName,
-      libraryIcon: newSettings.libraryIcon,
-      highlightColors: newSettings.highlightColors,
-      underlineColor: newSettings.underlineColor,
-      noteColor: newSettings.noteColor,
-      colorMode: newSettings.colorMode
-    };
-
-    console.log('保存设置:', {
-      defaultImportFolder: settingsToSave.defaultImportFolder,
-      defaultImportFolderId: settingsToSave.defaultImportFolderId,
-      useDefaultImportFolder: settingsToSave.useDefaultImportFolder
+      useDefaultImportFolder: newSettings.useDefaultImportFolder
     });
 
-    setSettings(newSettings);
-    localStorage.setItem('appSettings', JSON.stringify(settingsToSave));
+    // 使用 hook 保存设置
+    saveSettings(newSettings);
     setShowSettings(false);
-  }, [])
+  }, [saveSettings])
 
   return (
     <div className="app">

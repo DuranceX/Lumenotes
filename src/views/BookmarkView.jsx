@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import ContextMenu from './ContextMenu';
-import ConfirmDialog from './ConfirmDialog';
+import ContextMenu from '../components/ui/ContextMenu';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import './BookmarkView.css';
 
 const BookmarkView = ({ bookmarks, onBookmarkClick, onDeleteBookmark }) => {

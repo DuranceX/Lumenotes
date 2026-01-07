@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import ContextMenu from './ContextMenu';
-import ConfirmDialog from './ConfirmDialog';
+import ContextMenu from '../components/ui/ContextMenu';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import './AnnotationsView.css';
 
 const AnnotationsView = ({ annotations, items, onAnnotationClick, onDeleteAnnotation }) => {

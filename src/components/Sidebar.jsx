@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import ContextMenu from './ContextMenu';
-import RenameDialog from './RenameDialog';
-import ConfirmDialog from './ConfirmDialog';
+import ContextMenu from './ui/ContextMenu';
+import RenameDialog from './dialogs/RenameDialog';
+import ConfirmDialog from './ui/ConfirmDialog';
 import './Sidebar.css';
 
 const Sidebar = ({

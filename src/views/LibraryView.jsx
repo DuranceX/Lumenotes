@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import ePub from 'epubjs';
-import ContextMenu from './ContextMenu';
-import RenameDialog from './RenameDialog';
-import ConfirmDialog from './ConfirmDialog';
+import ContextMenu from '../components/ui/ContextMenu';
+import RenameDialog from '../components/dialogs/RenameDialog';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import './LibraryView.css';
 
 const LibraryView = ({ items, onFileSelect, onRenameItem, onDeleteItem }) => {

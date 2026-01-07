@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import './RenameDialog.css';
+import '../dialogs/RenameDialog.css';
 
 const ConfirmDialog = ({ title, message, confirmText = '确定', cancelText = '取消', danger = false, onConfirm, onCancel }) => {
   useEffect(() => {
