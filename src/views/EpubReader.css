@@ -1,3 +1,22 @@
+/* 浮动菜单深色模式变量 */
+:root {
+  --floating-menu-bg: #ffffff;
+  --floating-menu-border: #e5e5ea;
+  --floating-menu-text: #1d1d1f;
+  --floating-menu-text-secondary: #86868b;
+  --floating-menu-hover: rgba(0, 0, 0, 0.05);
+  --floating-menu-shadow: rgba(0, 0, 0, 0.1);
+}
+
+:root[data-theme="dark"] {
+  --floating-menu-bg: #1c1c1e;
+  --floating-menu-border: #38383a;
+  --floating-menu-text: #f5f5f7;
+  --floating-menu-text-secondary: #98989d;
+  --floating-menu-hover: rgba(255, 255, 255, 0.1);
+  --floating-menu-shadow: rgba(0, 0, 0, 0.5);
+}
+
 .epub-reader-container {
   width: 100%;
   height: 100%;
@@ -208,25 +227,25 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  background: #ffffff;
+  background: var(--floating-menu-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid #e5e5ea;
+  border: 1px solid var(--floating-menu-border);
   border-radius: 50%;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px var(--floating-menu-shadow);
   cursor: pointer;
   transition: all 0.2s ease;
   font-size: 18px;
   font-weight: 600;
-  color: #86868b;
+  color: var(--floating-menu-text-secondary);
   letter-spacing: -1px;
 }
 
 .floating-button:hover {
-  background: #ffffff;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  background: var(--floating-menu-bg);
+  box-shadow: 0 6px 20px var(--floating-menu-shadow);
   transform: translateY(-2px);
-  color: #1d1d1f;
+  color: var(--floating-menu-text);
 }
 
 .floating-button:active {
@@ -239,12 +258,12 @@
   bottom: 60px;
   right: 0;
   min-width: 160px;
-  background: #ffffff;
+  background: var(--floating-menu-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid #e5e5ea;
+  border: 1px solid var(--floating-menu-border);
   border-radius: 12px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 6px 20px var(--floating-menu-shadow);
   padding: 8px;
   animation: floatingMenuFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -268,18 +287,19 @@
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s ease;
-  color: #1d1d1f;
+  color: var(--floating-menu-text);
   font-size: 14px;
   font-weight: 500;
 }
 
 .floating-menu-item:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--floating-menu-hover);
   color: #007aff;
 }
 
 .floating-menu-item:active {
-  background: rgba(0, 122, 255, 0.15);
+  background: var(--floating-menu-hover);
+  opacity: 0.7;
 }
 
 .floating-menu-item svg {
@@ -324,11 +344,11 @@
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  background: #ffffff;
+  background: var(--floating-menu-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px var(--floating-menu-shadow);
   z-index: 1000;
   animation: toolbarFadeIn 0.15s ease;
   opacity: 1;
@@ -357,11 +377,11 @@
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
-  color: #1d1d1f;
+  color: var(--floating-menu-text);
 }
 
 .toolbar-btn:hover {
-  background-color: rgba(0, 0, 0, 0.05);
+  background-color: var(--floating-menu-hover);
   transform: scale(1.05);
 }
 
@@ -380,7 +400,7 @@
 .toolbar-divider {
   width: 1px;
   height: 20px;
-  background-color: #e5e5ea;
+  background-color: var(--floating-menu-border);
   margin: 0 4px;
 }
 
