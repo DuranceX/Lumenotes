@@ -22,10 +22,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const bookRef = useRef(null);
   const annotationsRef = useRef([]); // 使用 ref 避免重新加载
   const initialCfiRef = useRef(initialCfi); // 使用 ref 存储 initialCfi,避免依赖链
-  const isNavigatingRef = useRef(false); // 标识是否正在主动导航（用于禁用滚动修正）
-  const relocatedCountRef = useRef(0); // 追踪修正后的relocated事件数量
   const lastCfiRef = useRef(null); // 追踪上一次的CFI位置，用于判断是否真正发生了位置变化
-  const savedCfiBeforeCorrectionRef = useRef(null); // 保存修正前的CFI，用于在修正期间保持正确的进度
 
   // 从设置中获取颜色配置，如果没有则使用默认值
   const highlightColors = settings.highlightColors || HIGHLIGHT_COLORS;
@@ -202,30 +199,10 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const handleTocItemClick = useCallback((item) => {
     if (!renditionRef.current || !item.href) return;
 
-    // 设置导航标志，禁用滚动修正
-    isNavigatingRef.current = true;
-    console.log('🔒 禁用滚动修正(目录), isNavigatingRef.current =', isNavigatingRef.current);
-
     renditionRef.current.display(item.href).then(() => {
       console.log('Successfully navigated to TOC item');
-
-      // 滚动模式下，延迟恢复滚动修正
-      if (flowMode === 'scrolled') {
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-          console.log('🔓 恢复滚动修正(目录), isNavigatingRef.current =', isNavigatingRef.current);
-        }, 1500);
-      } else {
-        // paginated模式立即恢复
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-          console.log('🔓 恢复滚动修正(目录), isNavigatingRef.current =', isNavigatingRef.current);
-        }, 500);
-      }
     }).catch(err => {
       console.error('Failed to navigate to TOC item:', err);
-      isNavigatingRef.current = false;
-      console.log('🔓 恢复滚动修正(目录-错误), isNavigatingRef.current =', isNavigatingRef.current);
     });
   }, [flowMode]);
 
@@ -243,10 +220,6 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       return;
     }
 
-    // 设置导航标志，禁用滚动修正
-    isNavigatingRef.current = true;
-    console.log('🔒 禁用滚动修正, isNavigatingRef.current =', isNavigatingRef.current);
-
     // 从 CFI range 中提取基础 CFI
     let cfiBase = annotation.cfiRange;
     if (annotation.cfiRange.includes(',')) {
@@ -260,30 +233,8 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     console.log('Displaying cfiRange:', cfiBase);
     renditionRef.current.display(cfiBase).then(() => {
       console.log('Successfully navigated to annotation');
-
-      // 滚动模式下，等待渲染完成后直接滚动容器
-      if (flowMode === 'scrolled') {
-        setTimeout(() => {
-          // 直接滚动到目标章节的顶部即可，不需要精确定位（避免CFI range错误）
-          console.log('Navigation complete, 等待内容稳定...');
-
-          // 延迟恢复滚动修正
-          setTimeout(() => {
-            isNavigatingRef.current = false;
-            console.log('🔓 恢复滚动修正, isNavigatingRef.current =', isNavigatingRef.current);
-          }, 1500);
-        }, 300);
-      } else {
-        // paginated模式立即恢复
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-          console.log('🔓 恢复滚动修正, isNavigatingRef.current =', isNavigatingRef.current);
-        }, 500);
-      }
     }).catch(err => {
       console.error('Failed to navigate to annotation:', err);
-      isNavigatingRef.current = false;
-      console.log('🔓 恢复滚动修正(错误), isNavigatingRef.current =', isNavigatingRef.current);
     });
   }, [flowMode]);
 
@@ -296,31 +247,11 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     const target = image.cfi || image.href;
     if (!target) return;
 
-    // 设置导航标志，禁用滚动修正
-    isNavigatingRef.current = true;
-    console.log('🔒 禁用滚动修正(图片), isNavigatingRef.current =', isNavigatingRef.current);
-
     console.log('Navigating to:', target);
     renditionRef.current.display(target).then(() => {
       console.log('Successfully navigated to image');
-
-      // 滚动模式下，延迟恢复滚动修正
-      if (flowMode === 'scrolled') {
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-          console.log('🔓 恢复滚动修正(图片), isNavigatingRef.current =', isNavigatingRef.current);
-        }, 1500);
-      } else {
-        // paginated模式立即恢复
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-          console.log('🔓 恢复滚动修正(图片), isNavigatingRef.current =', isNavigatingRef.current);
-        }, 500);
-      }
     }).catch(err => {
       console.error('Failed to navigate to image:', err);
-      isNavigatingRef.current = false;
-      console.log('🔓 恢复滚动修正(图片-错误), isNavigatingRef.current =', isNavigatingRef.current);
     });
   }, [flowMode]);
 
@@ -456,10 +387,6 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
 
     console.log('跳转到搜索结果:', result);
 
-    // 设置导航标志，禁用滚动修正
-    isNavigatingRef.current = true;
-    console.log('🔒 禁用滚动修正(搜索), isNavigatingRef.current =', isNavigatingRef.current);
-
     // 清除之前的搜索高亮
     if (searchHighlightCfiRef.current) {
       try {
@@ -498,24 +425,8 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           console.warn('添加搜索高亮失败:', err);
         }
       }
-
-      // 滚动模式下，延迟恢复滚动修正
-      if (flowMode === 'scrolled') {
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-          console.log('🔓 恢复滚动修正(搜索), isNavigatingRef.current =', isNavigatingRef.current);
-        }, 1500);
-      } else {
-        // paginated模式立即恢复
-        setTimeout(() => {
-          isNavigatingRef.current = false;
-          console.log('🔓 恢复滚动修正(搜索), isNavigatingRef.current =', isNavigatingRef.current);
-        }, 500);
-      }
     }).catch(err => {
       console.error('Failed to navigate to search result:', err);
-      isNavigatingRef.current = false;
-      console.log('🔓 恢复滚动修正(搜索-错误), isNavigatingRef.current =', isNavigatingRef.current);
     });
   }, [flowMode]);
 
@@ -1606,149 +1517,6 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           const firstContents = rendition.getContents()[0];
           if (flowMode === 'scrolled' && firstContents && firstContents.document) {
             // 每次渲染时更新章节计数
-            const currentSectionCount = rendition.getContents().length;
-            if (currentSectionCount > lastRenderedSectionCount) {
-              isNewSectionLoadedRef.value = true; // 设置标志
-              console.log(`📚 新章节加载! 章节数: ${lastRenderedSectionCount} → ${currentSectionCount}`);
-            }
-            lastRenderedSectionCount = currentSectionCount;
-
-            // 如果还没有设置监控,启动定时检查
-            if (!scrollCheckInterval) {
-              console.log('🔧 启动滚动位置监控');
-
-              // 尝试找到真正的外层滚动容器
-              // epub.js 的 scrolled-doc 模式通常有一个包含所有 iframe 的外层容器
-              const viewerElement = rendition.manager?.container;
-              console.log('📦 Viewer container:', viewerElement);
-              console.log('📦 Container scrollHeight:', viewerElement?.scrollHeight);
-              console.log('📦 Container scrollTop:', viewerElement?.scrollTop);
-
-              // 每16ms检查一次(约60fps)
-              scrollCheckInterval = setInterval(() => {
-                if (!viewerElement) return;
-
-                const currentHeight = viewerElement.scrollHeight;
-                const currentTop = viewerElement.scrollTop;
-                const now = Date.now();
-
-                // 如果高度增加了
-                if (currentHeight > lastScrollState.height) {
-                  const heightDiff = currentHeight - lastScrollState.height;
-                  const scrollTopDiff = currentTop - lastScrollState.top;
-                  const timeDiff = now - lastScrollState.timestamp;
-
-                  console.log(`📏 容器高度增加: ${heightDiff}px, scrollTop从${lastScrollState.top}变为${currentTop}(增量${scrollTopDiff}px), 时间差${timeDiff}ms`);
-
-                  // 检查是否发生了异常跳转
-                  // 只有在向上滚动（新章节在前面插入）时才需要修正
-                  const expectedScrollTop = lastScrollState.top + heightDiff;
-                  const scrollTopError = Math.abs(currentTop - expectedScrollTop);
-
-                  // 判断是向上滚动还是向下滚动
-                  // 关键观察：
-                  // - 向上滚动时：用户在顶部附近，新章节在前面插入，需要修正保持视觉位置
-                  // - 向下滚动时：用户在中间/底部，新章节在后面添加，不需要修正
-                  //
-                  // 最可靠的判断：直接看上次位置是否在顶部附近
-                  // 如果上次在顶部(< 3000px)，不管scrollTop怎么跳，都应该修正
-                  const wasNearTop = lastScrollState.top < 3000;
-                  const isScrollingUp = wasNearTop;
-
-                  console.log(`📊 滚动方向判断: lastScrollTop=${lastScrollState.top}, wasNearTop=${wasNearTop}, isScrollingUp=${isScrollingUp}`);
-
-                  // 修正条件：
-                  // 1. scrollTop偏差超过200px
-                  // 2. 高度增量较大(>100px),说明是内容增加而非宽度调整
-                  // 3. 有新章节加载(通过rendered事件更新的标志)
-                  // 4. 不是正在主动导航
-                  // 5. 是向上滚动（新章节在前面插入）
-                  const shouldCorrect = scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value && !isNavigatingRef.current && isScrollingUp;
-
-                  if (shouldCorrect) {
-                    console.log(`⚠️ 检测到异常跳转(向上滚动)! 期望scrollTop=${expectedScrollTop}, 实际=${currentTop}, 偏差=${scrollTopError}px, isNavigating=${isNavigatingRef.current}`);
-
-                    // 使用lastCfiRef保存的CFI（这是上一次relocated事件中的CFI，即修正前用户真实的阅读位置）
-                    const savedCfi = lastCfiRef.current;
-                    if (savedCfi) {
-                      console.log('💾 保存修正前的CFI(来自lastCfi):', savedCfi);
-                    } else {
-                      console.warn('⚠️ lastCfiRef为空，无法保存修正前的CFI');
-                    }
-
-                    // 设置导航标志和计数器，跳过修正后的relocated事件
-                    isNavigatingRef.current = true;
-                    relocatedCountRef.current = 3; // 跳过接下来的3个relocated事件
-                    console.log('🔒 禁用进度保存(滚动修正), 计数器设置为:', relocatedCountRef.current);
-
-                    // 立即修正scrollTop
-                    viewerElement.scrollTop = expectedScrollTop;
-                    console.log(`✅ 已修正scrollTop到: ${viewerElement.scrollTop}`);
-
-                    // 关键：修正scrollTop后，立即让rendition跳转到正确的位置
-                    if (savedCfi && renditionRef.current) {
-                      setTimeout(() => {
-                        console.log('🎯 强制跳转到修正前的CFI位置:', savedCfi);
-                        renditionRef.current.display(savedCfi);
-                      }, 100);
-                    }
-
-                    // 更新状态为修正后的值,并重置新章节标志
-                    lastScrollState = {
-                      height: currentHeight,
-                      top: expectedScrollTop,
-                      timestamp: now
-                    };
-                    isNewSectionLoadedRef.value = false; // 重置标志
-
-                    // 设置一个安全超时(10秒),即使计数器没有归零也恢复标志
-                    setTimeout(() => {
-                      if (isNavigatingRef.current) {
-                        isNavigatingRef.current = false;
-                        relocatedCountRef.current = 0;
-                        console.log('🔓 恢复进度保存(超时兜底)');
-                      }
-                    }, 10000);
-                  } else {
-                    // 如果偏差较大但不需要修正，记录原因
-                    if (scrollTopError > 200 && heightDiff > 100 && isNewSectionLoadedRef.value) {
-                      if (isNavigatingRef.current) {
-                        console.log(`⏭️ 跳过修正（导航中）: 偏差=${scrollTopError}px`);
-                      } else if (!isScrollingUp) {
-                        console.log(`⏬ 跳过修正（向下滚动）: scrollTop=${currentTop}, 高度增加=${heightDiff}px`);
-                        // 注意：向下滚动时不重置标志，因为可能还有向上的章节在加载
-                      }
-                    }
-
-                    // 正常更新状态
-                    lastScrollState = {
-                      height: currentHeight,
-                      top: currentTop,
-                      timestamp: now
-                    };
-                  }
-                } else if (currentTop !== lastScrollState.top) {
-                  // 高度没变但位置变了,更新位置
-                  lastScrollState = {
-                    height: currentHeight,
-                    top: currentTop,
-                    timestamp: now
-                  };
-                }
-              }, 16);
-
-              // 初始化状态
-              if (viewerElement) {
-                lastScrollState = {
-                  height: viewerElement.scrollHeight,
-                  top: viewerElement.scrollTop,
-                  timestamp: Date.now()
-                };
-                console.log(`📊 初始容器状态: height=${lastScrollState.height}, top=${lastScrollState.top}`);
-              }
-
-              console.log('✅ 滚动监控已启动');
-            }
           }
 
           // 为所有内容添加自定义样式
@@ -1861,22 +1629,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         rendition.on('relocated', async (location) => {
           console.log('位置变化:', location);
           if (location && location.start) {
-            // 如果正在导航或修正中，跳过数据库保存
-            if (isNavigatingRef.current && relocatedCountRef.current > 0) {
-              relocatedCountRef.current--;
-              console.log(`⏭️ 跳过数据库保存(导航/修正中), 剩余计数: ${relocatedCountRef.current}`);
-
-              // 如果计数器归零,立即恢复标志
-              if (relocatedCountRef.current === 0) {
-                isNavigatingRef.current = false;
-                console.log('🔓 恢复正常(计数器归零)');
-              }
-
-              // 跳过数据库保存，但不跳过UI更新
-              // 继续执行后面的代码来更新lastCfi和进度显示
-            }
-
-            // 更新lastCfi（正常情况下更新）
+            // 更新lastCfi
             lastCfiRef.current = location.start.cfi;
 
             // 更新页面信息和阅读进度
@@ -1903,23 +1656,19 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
               setReadingProgress(0);
             }
 
-            // 保存阅读进度（修正期间跳过保存）
-            if (!isNavigatingRef.current) {
-              try {
-                const progressData = {
-                  fileUrl: fileUrl,
-                  cfiPosition: location.start.cfi,
-                  currentPage: location.start.displayed?.page || 1,
-                  totalPages: location.start.displayed?.total || 1,
-                  percentage: location.start.percentage || 0
-                };
-                await annotationDB.saveReadingProgress(progressData);
-                console.log('Reading progress saved');
-              } catch (dbError) {
-                console.error('Failed to save reading progress:', dbError);
-              }
-            } else {
-              console.log('⏭️ 跳过数据库保存(修正中)');
+            // 保存阅读进度
+            try {
+              const progressData = {
+                fileUrl: fileUrl,
+                cfiPosition: location.start.cfi,
+                currentPage: location.start.displayed?.page || 1,
+                totalPages: location.start.displayed?.total || 1,
+                percentage: location.start.percentage || 0
+              };
+              await annotationDB.saveReadingProgress(progressData);
+              console.log('Reading progress saved');
+            } catch (dbError) {
+              console.error('Failed to save reading progress:', dbError);
             }
 
             // 在位置变化后也尝试渲染标注（确保滚动模式下标注及时显示）

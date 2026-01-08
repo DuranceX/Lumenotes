@@ -89,13 +89,49 @@ function App() {
       setLoadingMessage('正在导入文件...')
 
       try {
-        // 读取文件内容为 ArrayBuffer
-        const arrayBuffer = await file.arrayBuffer()
-
         // 确定导入位置
-        const targetParentId = settings.useDefaultImportFolder
+        let targetParentId = settings.useDefaultImportFolder
           ? settings.defaultImportFolderId // 使用设置的默认导入位置（可能是null表示根目录）
           : currentFolderId; // 否则导入到当前文件夹
+
+        // 检查目标文件夹是否存在（如果不是根目录）
+        if (targetParentId !== null) {
+          const targetFolder = items.find(item => item.id === targetParentId && item.type === 'folder');
+
+          if (!targetFolder && settings.defaultImportFolder && settings.defaultImportFolder !== '/') {
+            // 目标文件夹不存在，但设置中有路径信息，尝试自动创建
+            console.log('目标文件夹不存在，自动创建:', settings.defaultImportFolder);
+
+            // 解析路径并创建文件夹层级
+            const pathParts = settings.defaultImportFolder.split('/').filter(part => part);
+            let currentParentId = null;
+
+            for (const folderName of pathParts) {
+              // 检查该层级的文件夹是否存在
+              let existingFolder = items.find(
+                item => item.type === 'folder' &&
+                        item.name === folderName &&
+                        item.parentId === currentParentId
+              );
+
+              if (!existingFolder) {
+                // 创建文件夹
+                existingFolder = await createFolder(folderName, currentParentId);
+                console.log('已创建文件夹:', folderName);
+              }
+
+              currentParentId = existingFolder.id;
+            }
+
+            targetParentId = currentParentId;
+            // 更新设置中的文件夹ID
+            saveSettings({ ...settings, defaultImportFolderId: targetParentId });
+          } else if (!targetFolder) {
+            // 目标文件夹不存在且没有路径信息，使用根目录
+            console.warn('目标文件夹不存在，使用根目录');
+            targetParentId = null;
+          }
+        }
 
         console.log('导入文件设置:', {
           useDefaultImportFolder: settings.useDefaultImportFolder,
@@ -104,12 +140,8 @@ function App() {
           targetParentId: targetParentId
         });
 
-        // 创建新文件对象
-        const fileWithData = new File([arrayBuffer], file.name, { type: file.type });
-        fileWithData.arrayBuffer = async () => arrayBuffer; // 保存 arrayBuffer 引用
-
-        // 使用 hook 添加文件
-        const newFile = await addFile(fileWithData, targetParentId);
+        // 使用 hook 添加文件 (addFile 会自动处理 ArrayBuffer)
+        const newFile = await addFile(file, targetParentId);
 
         // 自动选中新添加的文件
         setCurrentFile(newFile)
@@ -159,15 +191,8 @@ function App() {
         setLoadingMessage('正在导入文件...');
 
         try {
-          // 读取文件内容为 ArrayBuffer
-          const arrayBuffer = await file.arrayBuffer();
-
-          // 创建新文件对象
-          const fileWithData = new File([arrayBuffer], file.name, { type: file.type });
-          fileWithData.arrayBuffer = async () => arrayBuffer;
-
-          // 使用 hook 添加文件
-          const newFile = await addFile(fileWithData, folderId);
+          // 使用 hook 添加文件 (addFile 会自动处理 ArrayBuffer)
+          const newFile = await addFile(file, folderId);
 
           // 记录阅读历史(首次导入)
           if (dbReady) {

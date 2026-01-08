@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import './FolderSelectDialog.css';
 
+// TODO: 选择文件夹时自动定位到当前选中的文件夹
 const FolderSelectDialog = ({ items, onSelect, onCancel }) => {
   const [selectedFolderId, setSelectedFolderId] = useState(null);
   const [expandedFolders, setExpandedFolders] = useState(() => {
@@ -79,7 +80,10 @@ const FolderSelectDialog = ({ items, onSelect, onCancel }) => {
   };
 
   const handleConfirm = () => {
-    if (selectedFolderId) {
+    if (selectedFolderId === null) {
+      // 选择根目录，传递 null
+      onSelect(null);
+    } else {
       const folder = items.find(item => item.id === selectedFolderId);
       onSelect(folder);
     }

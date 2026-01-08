@@ -26,11 +26,14 @@ export const useLibrary = () => {
 
   // 添加文件到资料库
   const addFile = useCallback(async (file, parentId = null) => {
+    // 读取文件的 ArrayBuffer 数据
+    const arrayBuffer = await file.arrayBuffer();
+
     const newFile = {
       id: Date.now(),
       name: file.name,
       type: 'file',
-      file: file,
+      fileData: arrayBuffer, // 存储 ArrayBuffer 而不是 File 对象
       parentId: parentId,
       addedAt: new Date().toISOString()
     };
