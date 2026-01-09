@@ -521,6 +521,8 @@ function App() {
               onAnnotationsChange={handleAnnotationsChange}
               onCfiChange={handleCfiChange}
               onAddBookmark={handleAddBookmark}
+              onDeleteBookmark={handleDeleteBookmark}
+              bookmarks={bookmarks}
             />
           ) : null}
         </main>

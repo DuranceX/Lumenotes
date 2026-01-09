@@ -16,7 +16,7 @@ if (typeof window !== 'undefined') {
   window.JSZip = JSZip;
 }
 
-const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 'scrolled', settings = {}, onAnnotationsChange, onCfiChange, onAddBookmark }) => {
+const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 'scrolled', settings = {}, onAnnotationsChange, onCfiChange, onAddBookmark, onDeleteBookmark, bookmarks = [] }) => {
   const viewerRef = useRef(null);
   const renditionRef = useRef(null);
   const bookRef = useRef(null);
@@ -106,6 +106,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [searchResults, setSearchResults] = useState([]); // 搜索结果
   const [isSearching, setIsSearching] = useState(false); // 是否正在搜索
   const searchHighlightCfiRef = useRef(null); // 当前搜索高亮的 CFI
+  const [currentProgressBookmark, setCurrentProgressBookmark] = useState(null); // 当前进度的书签
 
   // 使用外观设置 store
   const { appearance, saveAppearance } = useReaderAppearance();
@@ -118,9 +119,32 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     appearanceRef.current = appearance;
   }, [appearance]);
 
-  // 添加书签处理函数
+  // 检查当前进度是否有书签
+  useEffect(() => {
+    // 查找当前文件和当前进度的书签(精确匹配)
+    const fileUrl = `file-${fileId}`;
+    const currentBookmark = bookmarks.find(
+      bookmark =>
+        bookmark.fileUrl === fileUrl &&
+        bookmark.progress === readingProgress
+    );
+    setCurrentProgressBookmark(currentBookmark || null);
+  }, [bookmarks, fileId, readingProgress]);
+
+  // 添加/删除书签处理函数
   const handleAddBookmark = useCallback(() => {
-    if (!renditionRef.current || !onAddBookmark) return;
+    if (!renditionRef.current) return;
+
+    // 如果当前进度已有书签,则删除
+    if (currentProgressBookmark && onDeleteBookmark) {
+      onDeleteBookmark(currentProgressBookmark.id);
+      setToastMessage('书签已删除');
+      setShowToast(true);
+      return;
+    }
+
+    // 否则添加新书签
+    if (!onAddBookmark) return;
 
     const currentLocation = renditionRef.current.currentLocation();
     if (!currentLocation || !currentLocation.start) return;
@@ -156,7 +180,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     // 显示成功提示
     setToastMessage('书签已添加');
     setShowToast(true);
-  }, [fileId, fileName, readingProgress, onAddBookmark]);
+  }, [fileId, fileName, readingProgress, onAddBookmark, onDeleteBookmark, currentProgressBookmark]);
 
 
   // 处理导航面板标签切换
@@ -2331,21 +2355,36 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           </svg>
         </div>
 
-        {/* 添加书签按钮 */}
+        {/* 添加/删除书签按钮 */}
         <div
           className="floating-button"
           onClick={handleAddBookmark}
-          title="添加书签"
+          title={currentProgressBookmark ? "删除书签" : "添加书签"}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          {currentProgressBookmark ? (
+            // 已有书签 - 显示实心图标
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"
+                fill="currentColor"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ) : (
+            // 无书签 - 显示空心图标
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
         </div>
 
         {/* 外观设置按钮 */}
@@ -2360,15 +2399,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           }}
           title="外观设置"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M12 2a10 10 0 0 0-9.95 9h11.64L9.74 7.05a1 1 0 0 1 1.41-1.41l5.66 5.65a1 1 0 0 1 0 1.42l-5.66 5.65a1 1 0 0 1-1.41 0 1 1 0 0 1 0-1.41L13.69 13H2.05A10 10 0 1 0 12 2z"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22C6.49 22 2 17.51 2 12S6.49 2 12 2s10 4.04 10 9c0 3.31-2.69 6-6 6h-1.77c-.28 0-.5.22-.5.5c0 .12.05.23.13.33c.41.47.64 1.06.64 1.67A2.5 2.5 0 0 1 12 22m0-18c-4.41 0-8 3.59-8 8s3.59 8 8 8c.28 0 .5-.22.5-.5a.54.54 0 0 0-.14-.35c-.41-.46-.63-1.05-.63-1.65a2.5 2.5 0 0 1 2.5-2.5H16c2.21 0 4-1.79 4-4c0-3.86-3.59-7-8-7"/><circle cx="6.5" cy="11.5" r="1.5" fill="currentColor"/><circle cx="9.5" cy="7.5" r="1.5" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1.5" fill="currentColor"/><circle cx="17.5" cy="11.5" r="1.5" fill="currentColor"/></svg>
         </div>
 
         {/* 外观设置面板 */}
