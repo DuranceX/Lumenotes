@@ -94,7 +94,6 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [showNoteDialog, setShowNoteDialog] = useState(false); // 是否显示注释对话框
   const [noteDialogMode, setNoteDialogMode] = useState('add'); // 'add' 或 'edit'
   const [editingNote, setEditingNote] = useState(null); // 正在编辑的注释
-  const [showFloatingMenu, setShowFloatingMenu] = useState(false); // 是否显示浮动菜单
   const [showAppearancePanel, setShowAppearancePanel] = useState(false); // 是否显示外观面板
   const [closingAppearancePanel, setClosingAppearancePanel] = useState(false); // 外观面板正在关闭
   const [showToast, setShowToast] = useState(false); // 是否显示 Toast 提示
@@ -153,35 +152,12 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     };
 
     onAddBookmark(bookmarkData);
-    setShowFloatingMenu(false); // 添加书签后关闭菜单
 
     // 显示成功提示
     setToastMessage('书签已添加');
     setShowToast(true);
   }, [fileId, fileName, readingProgress, onAddBookmark]);
 
-  // 切换浮动菜单
-  const toggleFloatingMenu = useCallback(() => {
-    // 如果外观面板正在显示，关闭外观面板
-    if (showAppearancePanel) {
-      setShowAppearancePanel(false);
-    } else if (showNavigationPanel) {
-      // 如果导航面板正在显示，关闭导航面板并清除搜索高亮
-      if (renditionRef.current && searchHighlightCfiRef.current) {
-        try {
-          renditionRef.current.annotations.remove(searchHighlightCfiRef.current, 'highlight');
-          searchHighlightCfiRef.current = null;
-          console.log('已清除搜索高亮');
-        } catch (err) {
-          console.warn('清除搜索高亮失败:', err);
-        }
-      }
-      setShowNavigationPanel(false);
-    } else {
-      // 否则切换菜单
-      setShowFloatingMenu(prev => !prev);
-    }
-  }, [showAppearancePanel, showNavigationPanel]);
 
   // 处理导航面板标签切换
   const handleNavigationTabChange = useCallback((tab) => {
@@ -2179,8 +2155,8 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     const handleClickOutside = (e) => {
       // 检查是否点击了工具栏
       const clickedToolbar = e.target.closest('.annotation-toolbar');
-      // 检查是否点击了浮动菜单
-      const clickedFloatingMenu = e.target.closest('.floating-menu-container');
+      // 检查是否点击了浮动按钮
+      const clickedFloatingButtons = e.target.closest('.floating-buttons-container');
       // 检查是否点击了外观面板
       const clickedAppearancePanel = e.target.closest('.reader-appearance-panel');
       // 检查是否点击了导航面板
@@ -2189,13 +2165,10 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       if (showToolbar && !clickedToolbar) {
         setShowToolbar(false);
       }
-      if (showFloatingMenu && !clickedFloatingMenu) {
-        setShowFloatingMenu(false);
-      }
-      if (showAppearancePanel && !clickedAppearancePanel && !closingAppearancePanel) {
+      if (showAppearancePanel && !clickedAppearancePanel && !closingAppearancePanel && !clickedFloatingButtons) {
         closeAppearancePanel();
       }
-      if (showNavigationPanel && !clickedNavigationPanel && !closingNavigationPanel) {
+      if (showNavigationPanel && !clickedNavigationPanel && !closingNavigationPanel && !clickedFloatingButtons) {
         closeNavigationPanel();
       }
     };
@@ -2242,7 +2215,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         renditionRef.current.off('rendered', handleRendered);
       }
     };
-  }, [showToolbar, showFloatingMenu, showAppearancePanel, showNavigationPanel, closingAppearancePanel, closingNavigationPanel, closeAppearancePanel, closeNavigationPanel]);
+  }, [showToolbar, showAppearancePanel, showNavigationPanel, closingAppearancePanel, closingNavigationPanel, closeAppearancePanel, closeNavigationPanel]);
 
   // 滚动时隐藏工具栏
   useEffect(() => {
@@ -2334,56 +2307,69 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       )}
       <div className="epub-viewer" ref={viewerRef}></div>
 
-      {/* 浮动菜单按钮 */}
-      <div className="floating-menu-container">
+      {/* 浮动按钮组 */}
+      <div className="floating-buttons-container">
+        {/* 书籍导航按钮 */}
         <div
           className="floating-button"
-          onClick={toggleFloatingMenu}
-          title="更多选项"
+          onClick={() => {
+            if (showNavigationPanel) {
+              closeNavigationPanel();
+            } else {
+              setShowNavigationPanel(true);
+            }
+          }}
+          title="书籍导航"
         >
-          ···
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M3 7h18M3 12h18M3 17h18"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
         </div>
 
-        {/* 浮动菜单 */}
-        {showFloatingMenu && (
-          <div className="floating-menu">
-            <div className="floating-menu-item" onClick={() => { setShowNavigationPanel(true); setShowFloatingMenu(false); }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M3 7h18M3 12h18M3 17h18"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span>书籍导航</span>
-            </div>
-            <div className="floating-menu-item" onClick={handleAddBookmark}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>添加书签</span>
-            </div>
-            <div className="floating-menu-item" onClick={() => { setShowAppearancePanel(true); setShowFloatingMenu(false); }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 2a10 10 0 0 0-9.95 9h11.64L9.74 7.05a1 1 0 0 1 1.41-1.41l5.66 5.65a1 1 0 0 1 0 1.42l-5.66 5.65a1 1 0 0 1-1.41 0 1 1 0 0 1 0-1.41L13.69 13H2.05A10 10 0 1 0 12 2z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>外观设置</span>
-            </div>
-          </div>
-        )}
+        {/* 添加书签按钮 */}
+        <div
+          className="floating-button"
+          onClick={handleAddBookmark}
+          title="添加书签"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+
+        {/* 外观设置按钮 */}
+        <div
+          className="floating-button"
+          onClick={() => {
+            if (showAppearancePanel) {
+              closeAppearancePanel();
+            } else {
+              setShowAppearancePanel(true);
+            }
+          }}
+          title="外观设置"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M12 2a10 10 0 0 0-9.95 9h11.64L9.74 7.05a1 1 0 0 1 1.41-1.41l5.66 5.65a1 1 0 0 1 0 1.42l-5.66 5.65a1 1 0 0 1-1.41 0 1 1 0 0 1 0-1.41L13.69 13H2.05A10 10 0 1 0 12 2z"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
 
         {/* 外观设置面板 */}
         {showAppearancePanel && (

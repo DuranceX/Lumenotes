@@ -1,7 +1,7 @@
 .reader-appearance-panel {
   position: absolute;
-  bottom: 60px;
-  right: 0;
+  bottom: 0;
+  right: 60px;
   width: 280px;
   max-height: 600px;
   overflow-y: auto;

@@ -1,8 +1,8 @@
 /* 浮动面板 */
 .reader-navigation-panel {
   position: absolute;
-  bottom: 60px;
-  right: 0;
+  bottom: 0;
+  right: 60px;
   width: 280px;
   height: 600px;
   background: var(--floating-menu-bg);

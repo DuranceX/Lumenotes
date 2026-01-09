@@ -212,15 +212,18 @@
   font-weight: 500;
 }
 
-/* 浮动菜单容器 */
-.floating-menu-container {
+/* 浮动按钮组容器 */
+.floating-buttons-container {
   position: fixed;
   bottom: 42px;
   right: 14px;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-/* 浮动菜单按钮 */
+/* 浮动按钮 */
 .floating-button {
   display: flex;
   align-items: center;
@@ -234,77 +237,24 @@
   border-radius: 50%;
   box-shadow: 0 4px 16px var(--floating-menu-shadow);
   cursor: pointer;
-  transition: all 0.2s ease;
-  font-size: 18px;
-  font-weight: 600;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   color: var(--floating-menu-text-secondary);
-  letter-spacing: -1px;
 }
 
 .floating-button:hover {
   background: var(--floating-menu-bg);
   box-shadow: 0 6px 20px var(--floating-menu-shadow);
   transform: translateY(-2px);
-  color: var(--floating-menu-text);
+  color: #007aff;
 }
 
 .floating-button:active {
   transform: translateY(0);
-}
-
-/* 浮动菜单 */
-.floating-menu {
-  position: absolute;
-  bottom: 60px;
-  right: 0;
-  min-width: 160px;
-  background: var(--floating-menu-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--floating-menu-border);
-  border-radius: 12px;
-  box-shadow: 0 6px 20px var(--floating-menu-shadow);
-  padding: 8px;
-  animation: floatingMenuFadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@keyframes floatingMenuFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.floating-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  color: var(--floating-menu-text);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.floating-menu-item:hover {
   background: var(--floating-menu-hover);
-  color: #007aff;
 }
 
-.floating-menu-item:active {
-  background: var(--floating-menu-hover);
-  opacity: 0.7;
-}
-
-.floating-menu-item svg {
+.floating-button svg {
   flex-shrink: 0;
-  color: currentColor;
 }
 
 /* 阅读信息栏 */
