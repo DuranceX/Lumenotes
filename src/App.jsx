@@ -442,7 +442,7 @@ function App() {
       {/* 顶部工具栏 */}
       <header className={`app-toolbar ${currentFile && isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <div className="toolbar-left">
-          {!(currentFile && isSidebarCollapsed) && <h1 className="app-title">Reader</h1>}
+          {!(currentFile && isSidebarCollapsed) && <h1 className="app-title">Lumenotes</h1>}
         </div>
         <div className="toolbar-center">
           {currentFile && (
