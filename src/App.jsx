@@ -74,6 +74,17 @@ function App() {
     initDB();
   }, [loadAnnotations, loadBookmarks, loadLibraryItems]);
 
+  // 动态更新浏览器标签页标题
+  useEffect(() => {
+    if (currentFile && activeView === 'reader') {
+      // 移除文件扩展名
+      const bookName = currentFile.name.replace(/\.[^.]+$/, '');
+      document.title = `${bookName} - Lumenotes`;
+    } else {
+      document.title = 'Lumenotes';
+    }
+  }, [currentFile, activeView]);
+
   // 处理标注变化并保存到数据库
   const handleAnnotationsChange = useCallback(async (newAnnotations, fileIdentifier) => {
     if (!dbReady) return;
