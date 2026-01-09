@@ -8,9 +8,22 @@
 
 .library-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
+}
+
+.library-header-left {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.library-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .library-title {
@@ -25,6 +38,142 @@
   font-size: 14px;
   color: var(--text-secondary);
   font-weight: 400;
+}
+
+/* 搜索按钮 */
+.search-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.search-button:hover {
+  color: var(--accent-primary);
+  background: rgba(0, 122, 255, 0.08);
+}
+
+.search-button:active {
+  transform: scale(0.92);
+}
+
+/* 搜索输入框 */
+.search-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  min-width: 36px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  color: var(--text-secondary);
+  z-index: 1;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.search-input {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  padding-left: 36px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+  box-shadow: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.search-input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.search-input-wrapper:hover .search-input,
+.search-input:focus {
+  width: 200px;
+  padding-right: 32px;
+  cursor: text;
+}
+
+/* 浅色模式 */
+:root .search-input-wrapper:hover .search-input,
+:root[data-theme="light"] .search-input-wrapper:hover .search-input {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+:root .search-input:focus,
+:root[data-theme="light"] .search-input:focus {
+  background: rgba(0, 0, 0, 0.15);
+  border-color: rgba(255, 255, 255, 0.9);
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* 深色模式 */
+:root[data-theme="dark"] .search-input-wrapper:hover .search-input {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+:root[data-theme="dark"] .search-input:focus {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.25);
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.search-input::placeholder {
+  color: transparent;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.search-input-wrapper:hover .search-input::placeholder,
+.search-input:focus::placeholder {
+  color: var(--text-tertiary);
+}
+
+.search-clear {
+  position: absolute;
+  right: 8px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  border-radius: 4px;
+  transition: all 0.15s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.search-input-wrapper:hover .search-clear,
+.search-input:focus ~ .search-clear {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.search-clear:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+}
+
+.search-clear:active {
+  transform: scale(0.9);
 }
 
 /* 书籍网格 */

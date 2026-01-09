@@ -10,6 +10,7 @@ const LibraryView = ({ items, onFileSelect, onRenameItem, onDeleteItem }) => {
   const [contextMenu, setContextMenu] = useState(null);
   const [renameDialog, setRenameDialog] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // 提取书籍封面
   useEffect(() => {
@@ -46,7 +47,16 @@ const LibraryView = ({ items, onFileSelect, onRenameItem, onDeleteItem }) => {
 
   // 获取文件列表（只显示文件，不显示文件夹）
   const getFiles = () => {
-    return items.filter(item => item.type === 'file');
+    const allFiles = items.filter(item => item.type === 'file');
+
+    // 如果有搜索查询，按标题过滤
+    if (searchQuery.trim()) {
+      return allFiles.filter(file =>
+        getDisplayName(file.name).toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+
+    return allFiles;
   };
 
   // 移除文件扩展名
@@ -112,8 +122,55 @@ const LibraryView = ({ items, onFileSelect, onRenameItem, onDeleteItem }) => {
   return (
     <div className="library-view">
       <div className="library-header">
-        <h2 className="library-title">所有文档</h2>
-        <span className="library-count">{files.length} 本书</span>
+        <div className="library-header-left">
+          <h2 className="library-title">所有文档</h2>
+          <span className="library-count">{files.length} 本书</span>
+        </div>
+        <div className="library-header-right">
+          <div className="search-input-wrapper">
+            <svg className="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <circle
+                cx="11"
+                cy="11"
+                r="8"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M21 21l-4.35-4.35"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <input
+              type="text"
+              className="search-input"
+              placeholder="搜索..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <div
+                className="search-clear"
+                onClick={() => setSearchQuery('')}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M18 6L6 18M6 6l12 12"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="library-grid">
