@@ -199,12 +199,18 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const handleTocItemClick = useCallback((item) => {
     if (!renditionRef.current || !item.href) return;
 
+    // Workaround for issue #1131: call display twice
+    // First call triggers the jump, second call corrects it
     renditionRef.current.display(item.href).then(() => {
+      console.log('First navigation completed');
+      // Second call to fix the jump issue
+      return renditionRef.current.display(item.href);
+    }).then(() => {
       console.log('Successfully navigated to TOC item');
     }).catch(err => {
       console.error('Failed to navigate to TOC item:', err);
     });
-  }, [flowMode]);
+  }, []);
 
   // 处理标注点击（跳转到标注位置）
   const handleNavigationAnnotationClick = useCallback((annotation) => {
@@ -1281,6 +1287,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
           spread: appearanceRef.current.viewMode === 'double' ? 'auto' : 'none',
           flow: flowMode === 'scrolled' ? 'scrolled-doc' : 'paginated',
           manager: flowMode === 'scrolled' ? 'continuous' : 'default',
+          offset: 500, // 默认值,允许向上滚动加载前面章节
           allowScriptedContent: true
         });
 
@@ -1343,6 +1350,20 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         let scrollCheckInterval = null;
         let lastRenderedSectionCount = 0; // 追踪已渲染的章节数量
         let isNewSectionLoadedRef = { value: false }; // 使用对象引用避免闭包问题
+
+        // 修改 scrollBy 方法,防止 counter 造成的滚动跳动
+        if (flowMode === 'scrolled' && rendition.manager && rendition.manager.scrollBy) {
+          rendition.manager.scrollBy = function(x, y, silent) {
+            // 更新内部状态,但不实际滚动 DOM
+            // 这样可以防止 prepend 时的后跳,同时让 check() 方法正确判断
+            if (x) this.scrollLeft += x;
+            if (y) this.scrollTop += y;
+            if (silent) this.ignore = true;
+            this.scrolled = true;
+            // 不调用实际的容器滚动
+            console.log('scrollBy: 仅更新状态,不滚动 DOM', x, y);
+          };
+        }
 
         // 监听页面渲染事件，恢复标注
         rendition.on('rendered', (section) => {
@@ -2437,6 +2458,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
                 spread: newSpread,
                 flow: flowMode === 'scrolled' ? 'scrolled-doc' : 'paginated',
                 manager: flowMode === 'scrolled' ? 'continuous' : 'default',
+                offset: 500, // 默认值,允许向上滚动加载前面章节
                 allowScriptedContent: true
               });
 
