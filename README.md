@@ -160,19 +160,10 @@ lumenotes/
 
 ---
 
-## 📧 联系方式
-
-- 提交 [Issue](https://github.com/yourusername/lumenotes/issues)
-- 发送邮件至 your.email@example.com
-
----
-
 <div align="center">
-
-  **用心打造的阅读体验 📚**
 
   如果这个项目对你有帮助，请给一个 ⭐️ Star！
 
-  Made with ❤️ by [Your Name](https://github.com/yourusername)
+  Made with ❤️ by [Cardy](https://github.com/DuranceX)
 
 </div>
