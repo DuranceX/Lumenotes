@@ -12,7 +12,8 @@ const ReaderNavigationPanel = ({
   onImageClick,
   onSearch,
   onSearchResultClick,
-  onTabChange
+  onTabChange,
+  className = ''
 }) => {
   const [activeTab, setActiveTab] = useState('toc'); // toc, annotations, images, search
   const [searchQuery, setSearchQuery] = useState('');
@@ -337,7 +338,7 @@ const ReaderNavigationPanel = ({
   };
 
   return (
-    <div className="reader-navigation-panel">
+    <div className={`reader-navigation-panel ${className}`.trim()}>
         {/* 顶部标签栏 */}
         <div className="panel-tabs">
           <div

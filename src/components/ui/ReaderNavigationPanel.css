@@ -29,6 +29,21 @@
   }
 }
 
+@keyframes floatingMenuFadeOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+}
+
+.reader-navigation-panel.closing {
+  animation: floatingMenuFadeOut 0.15s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 /* 顶部标签栏 */
 .panel-tabs {
   display: flex;

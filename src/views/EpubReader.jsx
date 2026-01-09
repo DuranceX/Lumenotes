@@ -96,10 +96,12 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
   const [editingNote, setEditingNote] = useState(null); // 正在编辑的注释
   const [showFloatingMenu, setShowFloatingMenu] = useState(false); // 是否显示浮动菜单
   const [showAppearancePanel, setShowAppearancePanel] = useState(false); // 是否显示外观面板
+  const [closingAppearancePanel, setClosingAppearancePanel] = useState(false); // 外观面板正在关闭
   const [showToast, setShowToast] = useState(false); // 是否显示 Toast 提示
   const [toastMessage, setToastMessage] = useState(''); // Toast 消息内容
   const [showAppearanceDialog, setShowAppearanceDialog] = useState(false); // 是否显示外观设置对话框
   const [showNavigationPanel, setShowNavigationPanel] = useState(false); // 是否显示导航面板
+  const [closingNavigationPanel, setClosingNavigationPanel] = useState(false); // 导航面板正在关闭
   const [toc, setToc] = useState([]); // 目录数据
   const [images, setImages] = useState([]); // 图片数据
   const [searchResults, setSearchResults] = useState([]); // 搜索结果
@@ -226,23 +228,34 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       return;
     }
 
-    // 从 CFI range 中提取基础 CFI
-    let cfiBase = annotation.cfiRange;
+    // 从 CFI range 中提取起始点 CFI（包含文本偏移）
+    let cfiToDisplay = annotation.cfiRange;
+
     if (annotation.cfiRange.includes(',')) {
-      const match = annotation.cfiRange.match(/epubcfi\(([^)]+)\)/);
+      // CFI range 格式: epubcfi(/6/12!/4/34,/1:1,/1:13)
+      // 需要提取起始点: epubcfi(/6/12!/4/34/1:1)
+      const match = annotation.cfiRange.match(/^epubcfi\(([^,]+),([^,]+)/);
       if (match) {
-        const parts = match[1].split(',');
-        cfiBase = `epubcfi(${parts[0]})`;
+        const base = match[1];      // /6/12!/4/34
+        const start = match[2];     // /1:1
+        cfiToDisplay = `epubcfi(${base}${start})`;
       }
     }
 
-    console.log('Displaying cfiRange:', cfiBase);
-    renditionRef.current.display(cfiBase).then(() => {
+    console.log('Displaying cfiRange:', cfiToDisplay);
+
+    // Workaround for issue #1131: call display twice (same as TOC navigation)
+    // First call triggers the jump, second call corrects it
+    renditionRef.current.display(cfiToDisplay).then(() => {
+      console.log('First navigation completed');
+      // Second call to fix the jump issue
+      return renditionRef.current.display(cfiToDisplay);
+    }).then(() => {
       console.log('Successfully navigated to annotation');
     }).catch(err => {
       console.error('Failed to navigate to annotation:', err);
     });
-  }, [flowMode]);
+  }, []);
 
   // 处理图片点击 - 跳转到图片位置
   const handleImageClick = useCallback((image) => {
@@ -677,11 +690,27 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       const target = e.target;
       const rect = target.getBoundingClientRect();
 
-      const contents = renditionRef.current?.getContents()[0];
-      if (!contents) return;
+      // 查找包含目标元素的 iframe
+      let targetIframe = null;
+      let targetContents = null;
 
-      const iframe = contents.window.frameElement;
-      const iframeRect = iframe?.getBoundingClientRect();
+      if (!renditionRef.current) return;
+
+      const allContents = renditionRef.current.getContents();
+      for (const contents of allContents) {
+        if (contents && contents.document && contents.document.contains(target)) {
+          targetContents = contents;
+          targetIframe = contents.window.frameElement;
+          break;
+        }
+      }
+
+      if (!targetIframe || !targetContents) {
+        console.warn('Could not find iframe for clicked element');
+        return;
+      }
+
+      const iframeRect = targetIframe.getBoundingClientRect();
       const viewerRect = viewerRef.current?.getBoundingClientRect();
 
       if (iframeRect && viewerRect) {
@@ -977,6 +1006,9 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       createdAt: new Date().toISOString()
     };
 
+    // 添加实际颜色值用于显示
+    annotation.color = getColorValue(annotation);
+
     // 添加到标注列表
     annotationsRef.current = [...annotationsRef.current, annotation];
     const newAnnotations = [...annotationsRef.current];
@@ -994,7 +1026,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
 
     setShowToolbar(false);
     setSelectedText(null);
-  }, [selectedText]);
+  }, [selectedText, getColorValue]);
 
   // 打开添加注释对话框
   const openAddNoteDialog = useCallback(() => {
@@ -1026,6 +1058,9 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
       createdAt: new Date().toISOString()
     };
 
+    // 添加实际颜色值用于显示
+    annotation.color = getColorValue(annotation);
+
     // 添加到标注列表
     annotationsRef.current = [...annotationsRef.current, annotation];
     const newAnnotations = [...annotationsRef.current];
@@ -1044,7 +1079,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     setShowNoteDialog(false);
     setShowToolbar(false);
     setSelectedText(null);
-  }, [selectedText, fileId, noteColor]);
+  }, [selectedText, fileId, getColorValue]);
 
   // 为已有标注添加注释
   const addNoteToAnnotation = useCallback((noteText) => {
@@ -1142,20 +1177,27 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     const annotation = annotationsRef.current.find(a => a.id === annotationId);
     if (!annotation || !renditionRef.current) return;
 
-    // 从DOM中移除自定义标注
-    const contents = renditionRef.current.getContents()[0];
-    if (contents) {
-      const marker = contents.document.querySelector(`[data-annotation-id="${annotationId}"]`);
-      if (marker) {
+    // 从所有 iframe 的 DOM 中移除自定义标注
+    const allContents = renditionRef.current.getContents();
+    let removedCount = 0;
+
+    allContents.forEach(contents => {
+      if (!contents || !contents.document) return;
+
+      // 查找并移除该 iframe 中的所有匹配标记
+      const markers = contents.document.querySelectorAll(`[data-annotation-id="${annotationId}"]`);
+      markers.forEach(marker => {
         // 将marker的内容替换为纯文本
         const parent = marker.parentNode;
         while (marker.firstChild) {
           parent.insertBefore(marker.firstChild, marker);
         }
         parent.removeChild(marker);
-        console.log('Custom annotation removed from DOM:', annotationId);
-      }
-    }
+        removedCount++;
+      });
+    });
+
+    console.log(`Custom annotation removed from DOM: ${annotationId}, removed ${removedCount} marker(s)`);
 
     // 从列表中移除
     annotationsRef.current = annotationsRef.current.filter(a => a.id !== annotationId);
@@ -2112,23 +2154,95 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
     }
   }, [appearance, loading]);
 
+  // 关闭外观面板的辅助函数（带动画）
+  const closeAppearancePanel = useCallback(() => {
+    if (!showAppearancePanel || closingAppearancePanel) return;
+    setClosingAppearancePanel(true);
+    setTimeout(() => {
+      setShowAppearancePanel(false);
+      setClosingAppearancePanel(false);
+    }, 150); // 动画时长
+  }, [showAppearancePanel, closingAppearancePanel]);
+
+  // 关闭导航面板的辅助函数（带动画）
+  const closeNavigationPanel = useCallback(() => {
+    if (!showNavigationPanel || closingNavigationPanel) return;
+    setClosingNavigationPanel(true);
+    setTimeout(() => {
+      setShowNavigationPanel(false);
+      setClosingNavigationPanel(false);
+    }, 150); // 动画时长
+  }, [showNavigationPanel, closingNavigationPanel]);
+
   // 点击其他地方隐藏工具栏和浮动菜单
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (showToolbar && !e.target.closest('.annotation-toolbar')) {
+      // 检查是否点击了工具栏
+      const clickedToolbar = e.target.closest('.annotation-toolbar');
+      // 检查是否点击了浮动菜单
+      const clickedFloatingMenu = e.target.closest('.floating-menu-container');
+      // 检查是否点击了外观面板
+      const clickedAppearancePanel = e.target.closest('.reader-appearance-panel');
+      // 检查是否点击了导航面板
+      const clickedNavigationPanel = e.target.closest('.reader-navigation-panel');
+
+      if (showToolbar && !clickedToolbar) {
         setShowToolbar(false);
       }
-      if (showFloatingMenu && !e.target.closest('.floating-menu-container')) {
+      if (showFloatingMenu && !clickedFloatingMenu) {
         setShowFloatingMenu(false);
       }
-      if (showAppearancePanel && !e.target.closest('.floating-menu-container')) {
-        setShowAppearancePanel(false);
+      if (showAppearancePanel && !clickedAppearancePanel && !closingAppearancePanel) {
+        closeAppearancePanel();
+      }
+      if (showNavigationPanel && !clickedNavigationPanel && !closingNavigationPanel) {
+        closeNavigationPanel();
       }
     };
 
+    // 监听主文档的点击
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showToolbar, showFloatingMenu, showAppearancePanel]);
+
+    // 监听所有 iframe 内的点击
+    const attachIframeListeners = () => {
+      if (!renditionRef.current) return;
+
+      const allContents = renditionRef.current.getContents();
+      allContents.forEach(contents => {
+        if (contents && contents.document) {
+          contents.document.addEventListener('mousedown', handleClickOutside);
+        }
+      });
+    };
+
+    // 初始附加监听器
+    attachIframeListeners();
+
+    // 在渲染新内容时重新附加监听器
+    const handleRendered = () => {
+      attachIframeListeners();
+    };
+
+    if (renditionRef.current) {
+      renditionRef.current.on('rendered', handleRendered);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+
+      // 移除 iframe 监听器
+      if (renditionRef.current) {
+        const allContents = renditionRef.current.getContents();
+        allContents.forEach(contents => {
+          if (contents && contents.document) {
+            contents.document.removeEventListener('mousedown', handleClickOutside);
+          }
+        });
+
+        renditionRef.current.off('rendered', handleRendered);
+      }
+    };
+  }, [showToolbar, showFloatingMenu, showAppearancePanel, showNavigationPanel, closingAppearancePanel, closingNavigationPanel, closeAppearancePanel, closeNavigationPanel]);
 
   // 滚动时隐藏工具栏
   useEffect(() => {
@@ -2278,6 +2392,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
             onChange={(newAppearance) => {
               saveAppearance(newAppearance);
             }}
+            className={closingAppearancePanel ? 'closing' : ''}
           />
         )}
 
@@ -2295,6 +2410,7 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
             onSearch={handleSearch}
             onSearchResultClick={handleSearchResultClick}
             onTabChange={handleNavigationTabChange}
+            className={closingNavigationPanel ? 'closing' : ''}
           />
         )}
       </div>

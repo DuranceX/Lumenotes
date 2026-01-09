@@ -8,7 +8,7 @@ import {
 } from '../../constants/readerAppearance';
 import './ReaderAppearancePanel.css';
 
-const ReaderAppearancePanel = ({ appearance, onChange }) => {
+const ReaderAppearancePanel = ({ appearance, onChange, className = '' }) => {
   const handleChange = (key, value) => {
     onChange({
       ...appearance,
@@ -30,7 +30,7 @@ const ReaderAppearancePanel = ({ appearance, onChange }) => {
   };
 
   return (
-    <div className="reader-appearance-panel">
+    <div className={`reader-appearance-panel ${className}`.trim()}>
       {/* 预设主题 */}
       <div className="panel-section">
         <label className="section-label">预设主题</label>
