@@ -1351,17 +1351,39 @@ const EpubReader = ({ fileData, fileId, fileName, initialCfi, defaultFlowMode = 
         let lastRenderedSectionCount = 0; // 追踪已渲染的章节数量
         let isNewSectionLoadedRef = { value: false }; // 使用对象引用避免闭包问题
 
-        // 修改 scrollBy 方法,防止 counter 造成的滚动跳动
+        // 修改 scrollBy 方法,只在 counter 调用时防止滚动跳动
         if (flowMode === 'scrolled' && rendition.manager && rendition.manager.scrollBy) {
+          const originalScrollBy = rendition.manager.scrollBy.bind(rendition.manager);
+          const originalCounter = rendition.manager.counter ? rendition.manager.counter.bind(rendition.manager) : null;
+
+          // 标记是否是 counter 触发的 scrollBy
+          let isCounterScrolling = false;
+
+          // 重写 counter 方法
+          if (originalCounter) {
+            rendition.manager.counter = function(bounds) {
+              isCounterScrolling = true;
+              const result = originalCounter(bounds);
+              isCounterScrolling = false;
+              return result;
+            };
+          }
+
+          // 重写 scrollBy 方法
           rendition.manager.scrollBy = function(x, y, silent) {
-            // 更新内部状态,但不实际滚动 DOM
-            // 这样可以防止 prepend 时的后跳,同时让 check() 方法正确判断
+            // 更新内部状态
             if (x) this.scrollLeft += x;
             if (y) this.scrollTop += y;
             if (silent) this.ignore = true;
             this.scrolled = true;
-            // 不调用实际的容器滚动
-            console.log('scrollBy: 仅更新状态,不滚动 DOM', x, y);
+
+            // 只在非 counter 调用时执行实际滚动
+            if (!isCounterScrolling) {
+              originalScrollBy(x, y, silent);
+              console.log('scrollBy: 执行实际滚动', x, y);
+            } else {
+              console.log('scrollBy: 由 counter 触发,跳过实际滚动', x, y);
+            }
           };
         }
 
